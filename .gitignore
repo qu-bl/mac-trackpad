@@ -1,0 +1,13 @@
+# Local artifacts and signing data
+.DS_Store
+DerivedData/
+.build/
+xcuserdata/
+*.xcuserstate
+*.mobileprovision
+*.p12
+*.p8
+*.pem
+.env*
+*.local.xcconfig
+Sources/GitHub_Invertocat_White.png
