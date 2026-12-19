@@ -3,10 +3,19 @@ import StoreKit
 import UIKit
 import Combine
 
+private func displayPairingID(_ id:Data)->String? {
+    guard id.count==16 else{return nil}
+    let bytes=Array(id)
+    return stride(from:0,to:bytes.count,by:4).map { index in
+        bytes[index..<(index+4)].map{String(format:"%02X",Int($0))}.joined()
+    }.joined(separator:"  ")
+}
+
 @MainActor final class PhoneModel:ObservableObject {
     @Published private(set) var info="正在寻找 Mac"
     @Published private(set) var allowed=false
     @Published private(set) var wiredRegistered=false
+    @Published private(set) var rememberedHostID:String?
     @Published private(set) var guideStatus="正在查找…"
     private var link:USBLink?
     private var radio:PadWireless?
@@ -53,6 +62,7 @@ import Combine
         let l=USBLink(host:false,status:status,receive:{_ in},enrolled:{[weak self] record in DispatchQueue.main.async {
             guard let self,self.generation==token else{return}
             if PadTrust.remember(record){
+                self.rememberedHostID=displayPairingID(record.id)
                 self.hasTrustedMac=true;self.pendingEnrollmentAck=true
                 UserDefaults.standard.set(true,forKey:"hasWiredMac")
             }
@@ -87,13 +97,14 @@ private func guideTransition(reduceMotion:Bool)->AnyTransition {
 }
 
 private struct ConnectionGuideSequence {
-    enum Step:Hashable {case searching, connecting, established, ready}
+    enum Step:Hashable {case searching, connecting, established, remembered, ready}
     private(set) var step:Step = .searching
     private var minimumElapsed=false
     var dwellMilliseconds:Int {
         switch step {
         case .searching,.connecting:2400
         case .established:2300
+        case .remembered:5400
         case .ready:2000
         }
     }
@@ -104,7 +115,8 @@ private struct ConnectionGuideSequence {
         switch step {
         case .searching: next=linkBusy || registered ? .connecting:.searching
         case .connecting: next=registered ? .established:(linkBusy ? .connecting:.searching)
-        case .established: next=registered ? .ready:.searching
+        case .established: next=registered ? .remembered:.searching
+        case .remembered: next=registered ? .ready:.searching
         case .ready: return
         }
         if step != next {
@@ -365,6 +377,7 @@ struct Introduction:View {
     let stage:Int
     let state:String
     let paired:Bool
+    let rememberedHostID:String?
     let advance:()->Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
@@ -530,6 +543,18 @@ struct Introduction:View {
                             ConnectingDots()
                         case .established:
                             GuideHeading(text:"已建立连接",size:connectionTitleSize,weight:.semibold)
+                        case .remembered:
+                            GuideHeading(text:"已记住该设备",size:connectionTitleSize,weight:.semibold)
+                            VStack(spacing:6){
+                                detail("Mac 配对标识")
+                                if let rememberedHostID {
+                                    Text(verbatim:rememberedHostID)
+                                        .font(.footnote.monospaced().weight(.medium))
+                                        .foregroundStyle(.white.opacity(0.92))
+                                        .fixedSize(horizontal:false,vertical:true)
+                                }
+                                detail("配对凭据：32 字节随机密钥，已存入此设备的钥匙串，用于自动重连。")
+                            }
                         case .ready:
                             GuideHeading(text:"现在可以拔出数据线了",size:connectionTitleSize,weight:.semibold)
                             detail("可通过 Wi‑Fi 或蓝牙继续使用，也可以保留有线连接。推荐有线：更稳定、响应更快。")
@@ -722,7 +747,7 @@ private struct PadIndicator:View {
                         .ignoresSafeArea(.all)
                         .background(Color.black.ignoresSafeArea(.all))
                     if !finished {
-                        Introduction(stage:step,state:model.guideStatus,paired:model.wiredRegistered,advance:advance)
+                        Introduction(stage:step,state:model.guideStatus,paired:model.wiredRegistered,rememberedHostID:model.rememberedHostID,advance:advance)
                             .id(step)
                             .transition(guideTransition(reduceMotion:reduceMotion))
                     }
