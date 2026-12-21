@@ -4,6 +4,14 @@
 
 适用版本为 iOS 或 iPadOS 17.0 及以上，Mac 配套端需要 macOS 26.6 或更新版本，支持 Apple 芯片和 Intel 处理器。
 
+## 安装 Mac 配套端
+
+[下载 Mac 配套端 0.1.93（87）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/70080a661c5a59715508c58bacb6a8b3150653c6/downloads/TouchMac-0.1.93-87.zip) · [校验文件](https://raw.githubusercontent.com/qu-bl/mac-trackpad/70080a661c5a59715508c58bacb6a8b3150653c6/downloads/TouchMac-0.1.93-87.zip.sha256)
+
+解压后将 TouchMac.app 拖入「应用程序」，从那里打开。它运行在菜单栏中。这个版本已使用 Developer ID 签名并通过 Apple 公证。更新前先退出旧版配套端。
+
+本版 ZIP 的 SHA-256 为 `32d0bca477e6486097b0b860f4ab46f73b1deff71b566c948781e669f6b3e263`。
+
 ## 第一次连接
 
 1. 在 Mac 上启动极简触控板，点击菜单栏中的触摸板图标。按提示在「系统设置 → 隐私与安全性 → 辅助功能」中允许该应用控制电脑。如有提示，重新打开应用。

@@ -7,7 +7,7 @@
 ## 版本与下载
 
 - iOS 1.0 正在准备上架。触控板与键盘可以免费使用，没有时间限制。一次性买断可关闭偶尔出现的支持提醒。
-- Mac 配套端独立分发。正式安装包尚未发布，GitHub 的「Download ZIP」仅包含源代码。
+- [下载 Mac 配套端 0.1.93（87）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/70080a661c5a59715508c58bacb6a8b3150653c6/downloads/TouchMac-0.1.93-87.zip) · [SHA-256](https://raw.githubusercontent.com/qu-bl/mac-trackpad/70080a661c5a59715508c58bacb6a8b3150653c6/downloads/TouchMac-0.1.93-87.zip.sha256)。需要 macOS 26.6 或更高版本，支持 Apple 芯片和 Intel。已通过 Apple 公证。
 - 本仓库提供较早的自行构建版本。下方说明适用于这里的源码，界面、功能和设备登记方式可能与商店版不同。
 
 反馈问题时，请注明应用版本、系统版本、连接方式和复现步骤。反馈公开可见，请勿附上设备标识、配对凭据、输入内容或购买收据。
