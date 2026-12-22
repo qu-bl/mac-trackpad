@@ -50,6 +50,7 @@ open Apple/TouchPadTrial.xcodeproj
 在仓库根目录先执行上面的资源生成命令，再用 Node.js 22.13 或更新版本运行以下检查。
 
 ```sh
+node Mobile/tests/guide.cjs
 node Mobile/tests/gestures.cjs
 node Mobile/tests/keyboard.cjs
 node Mobile/tests/hand-transition.cjs Apple/Artwork/GestureHand
@@ -60,10 +61,10 @@ node Mobile/harmony/tests/store.mjs
 
 ## 源码和素材
 
-公开版本使用独立生成的 3D 手势模型和代码绘制的键盘，外观与发行版本可能有差异。第三方原始手模、产品参考照片、签名和个人配对信息均未打包。依赖的许可说明见[安卓第三方声明](Mobile/android/notices/)。
+公开版本使用独立生成的 3D 手势模型和代码绘制的键盘，外观与发行版本可能有差异。仓库不含第三方原始手模、产品参考照片、签名私钥和个人配对信息。
 
 仓库根目录的 `TouchPad.xcodeproj` 与 `Sources` 保留早期 Apple 版，当前多平台开发请使用 [Apple](Apple/) 和 [Mobile](Mobile/)。旧版构建方式见[原说明](https://github.com/qu-bl/mac-trackpad/blob/ca6abcbeee6e54b41344dd7fb169319f11100129/README.md)。
 
-构建源码已公开。代码许可证尚未选定，项目未因此授予再分发权。GitHub 标志仍遵循 GitHub 自己的使用规范，见 `Sources/GitHubLogo-Notice.txt`。
+构建源码已公开。代码许可证尚未选定，项目未因此授予再分发权。GitHub 标志仍遵循 GitHub 自己的使用规范，见[GitHub 标志使用声明](Mobile/shared/GitHubLogo-Notice.txt)。
 
 反馈问题时，请注明应用版本、系统版本、连接方式和复现步骤。反馈公开可见，请勿附上设备标识、配对凭据、输入内容或购买收据。
