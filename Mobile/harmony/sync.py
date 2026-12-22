@@ -6,12 +6,31 @@ import argparse, shutil, re, json, tempfile, filecmp
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT.parent / 'shared'
 TARGET = ROOT / 'entry/src/main/resources/rawfile/pad'
-ICONS = (ROOT / 'AppScope/resources/base/media/app_icon.png',
-         ROOT / 'entry/src/main/resources/base/media/launch_icon.png')
+SPLASH = ROOT / 'entry/src/main/resources/base/media/launch_icon.png'
+MEDIA = ROOT / 'AppScope/resources/base/media'
+
+def check_launcher():
+    app = json.loads((ROOT / 'AppScope/app.json5').read_text())['app']
+    module = json.loads((ROOT / 'entry/src/main/module.json5').read_text())['module']
+    entry = next(a for a in module['abilities'] if a['name'] == module['mainElement'])
+    if app.get('icon') != '$media:layered_image' or entry.get('icon') != app['icon']:
+        raise SystemExit("应用和主入口必须使用同一个分层图标")
+    layers = json.loads((MEDIA / 'layered_image.json').read_text())['layered-image']
+    for kind, color_type in [('background', 2), ('foreground', 6)]:
+        ref = layers.get(kind, '')
+        if not re.fullmatch(r'\$media:[a-z0-9_]+', ref):
+            raise SystemExit(f"图标缺少图层 {kind}")
+        path = MEDIA / (ref.split(':')[1] + '.png')
+        with path.open('rb') as stream:
+            head = stream.read(26)
+        if (head[:8] != b'\x89PNG\r\n\x1a\n' or head[12:16] != b'IHDR'
+                or head[16:24] != (1024).to_bytes(4, 'big') * 2 or head[25] != color_type):
+            raise SystemExit(f"{path.name} 应为 1024 × 1024 的 PNG，背景用 RGB，前景用 RGBA")
 
 def check():
     if not SOURCE.is_dir():
         raise SystemExit("缺少同级 shared 目录")
+    check_launcher()
     files = {}
     for src in SOURCE.rglob('*'):
         rel = src.relative_to(SOURCE)
@@ -45,9 +64,8 @@ def verify(files):
     for name, src in files.items():
         if not filecmp.cmp(src, TARGET / name, shallow=False):
             raise SystemExit("共享文件已更新 " + name)
-    for path in ICONS:
-        if not path.exists() or not filecmp.cmp(files['icon.png'], path, shallow=False):
-            raise SystemExit("应用图标不一致")
+    if not SPLASH.exists() or not filecmp.cmp(files['icon.png'], SPLASH, shallow=False):
+        raise SystemExit("启动图标不一致")
 
 def main():
     parser = argparse.ArgumentParser()
@@ -64,9 +82,8 @@ def main():
                 out = temp / name
                 out.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, out)
-            for icon in ICONS:
-                icon.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(files['icon.png'], icon)
+            SPLASH.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(files['icon.png'], SPLASH)
             backup = Path(tmp) / 'previous'
             if TARGET.exists():
                 TARGET.rename(backup)
@@ -76,7 +93,7 @@ def main():
                 if backup.exists(): backup.rename(TARGET)
                 raise
     verify(files)
-    print(f'已核对 {len(files)} 个文件，含实时 3D 网格、19 个动作和两处应用图标。')
+    print(f'已核对 {len(files)} 个文件，含实时 3D 网格、19 个动作和分层桌面图标及启动图。')
 
 if __name__ == '__main__':
     main()

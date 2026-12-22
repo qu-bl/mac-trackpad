@@ -24,7 +24,7 @@
         "srcEntry": "./ets/entryability/EntryAbility.ets",
         "description": "$string:module_desc",
         "launchType": "singleton",
-        "icon": "$media:launch_icon",
+        "icon": "$media:layered_image",
         "label": "$string:entry_title",
         "startWindowIcon": "$media:launch_icon",
         "startWindowBackground": "$color:start_background",

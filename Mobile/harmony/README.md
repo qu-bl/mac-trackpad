@@ -2,11 +2,11 @@
 
 首次构建请在仓库根目录运行 `python3 Scripts/prepare.py`。Mac 端使用 [Apple](../../Apple/) 中 TouchMac 的 Debug 方案。
 
-应用采用 Stage 工程，手机和平板共用一个入口。ArkTS 负责屏幕、连接、配对、触感和生命周期，ArkWeb 从 HAP 内加载与 Android 一致的本地界面、键盘和实时 3D 小手。包名为 `io.bolin.minimaltrackpad`，内部版本号为 131。
+应用采用 Stage 工程，手机和平板共用一个入口。ArkTS 负责屏幕、连接、配对、触感和生命周期，ArkWeb 从 HAP 内加载与 Android 一致的本地界面、键盘和实时 3D 小手。包名为 `io.bolin.minimaltrackpad`，内部版本号为 132。
 
 ## 构建
 
-1. 保留相邻的 `shared` 目录，在 `harmony` 目录执行 `python3 sync.py`。它复制本地页面、18 个教学动作与 OK 手势共用的模型和渲染脚本和应用图标。`python3 sync.py --check` 会逐文件比对。
+1. 保留相邻的 `shared` 目录，在 `harmony` 目录执行 `python3 sync.py`。它复制本地页面、18 个教学动作与 OK 手势共用的模型、渲染脚本和启动图。桌面图标使用 AppScope 中的 1024 × 1024 分层资源，前景沿用原版小手，背景由银色底座和白色触摸面组成。`python3 sync.py --check` 会逐文件比对。
 2. 用 DevEco Studio 打开 `harmony`，目标 SDK 为 HarmonyOS 6.1.1（API 24），最低为 5.0.2（API 14）。运行真机前在工程签名设置中绑定自己的调试证书和设备。
 3. 也可运行 `./build.sh`。macOS 下可将 `DEVECO_HOME` 设为 DevEco Studio 应用包内的 `Contents` 路径，或将 `COMMANDLINE_TOOL_DIR` 设为华为命令行套件的根目录。脚本会同步资源、安装工程依赖并执行 `assembleHap`。编译结果位于 `entry/build`。默认编译未签名包。不要复制或提交 .sign 目录、证书或签名口令。
 
