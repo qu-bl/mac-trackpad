@@ -304,9 +304,9 @@
     switch(btn.id){
       case 'begin':case 'learn':case 'continue':next();break;
       case 'copy':
-        post({type:'copy',text:links.source});clearTimeout(copyTimer);
-        $('copyTitle').textContent='已复制，请使用多平台 Mac 端';
-        copyTimer=setTimeout(()=>$('copyTitle').textContent='复制 Mac 端项目链接',2600);break;
+        post({type:'copy',text:'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.94-88.zip'});clearTimeout(copyTimer);
+        $('copyTitle').textContent='已复制，请在 Mac 上打开';
+        copyTimer=setTimeout(()=>$('copyTitle').textContent='复制 Mac 端下载链接',2600);break;
       case 'help':openSheet(false);break;
       case 'why':if(screen==='support'&&$('cover').hidden)openSheet(btn.textContent);break;
       case 'done':closeSheet();break;

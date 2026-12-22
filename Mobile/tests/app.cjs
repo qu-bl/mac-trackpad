@@ -73,7 +73,7 @@ function run(platform,completed=true,stored=new Map()){
   assert.equal(messages.shift().type,'ready');
   const emit=cx.padEvent,active=value=>emit({type:'active',active:value}), device=(fold,division=null)=>
     emit({type:'device',platform,completed,fold,division,tablet:false,insets:{}});
-  const store=(state='free',props={})=>emit({type:'store',state,price:'¥18.00',...props});
+  const store=(state='free',props={})=>emit({type:'store',state,price:'US$2.99',...props});
   const connected=()=>emit({type:'connection',paired:true,connected:true,route:'usb'});
   const click=(id='surface')=>{assert(dom[id],id);doc.events.click({target:dom[id]})};
   const touch=(kind,ps,changes=ps)=>doc.events['touch'+kind]({target:dom.surface,type:'touch'+kind,
@@ -96,7 +96,7 @@ function intro(platform,local=false){
     f.messages.length=0;
   }
   f.store();f.click('begin');assert(!f.dom.welcome.hidden);
-  f.tick(1500);f.click('begin');assert(!f.dom.connection.hidden);
+  f.tick(1500);f.click('copy');assert.equal(f.sent('copy').at(-1).text,'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.94-88.zip');f.click('begin');assert(!f.dom.connection.hidden);
   f.tick(local?700:9980);
   if(local){assert.equal(f.dom.learn.textContent,'先体验手势');assert(!f.dom.pair.hidden)}
   f.click('learn');assert(!f.dom.lesson.hidden);
@@ -170,7 +170,10 @@ for(const platform of ['android','harmony']){
 }
 {
   const f=run('harmony');f.tick(5200);assert(!f.shown());f.store('unavailable');assert(!f.shown());
-  f.store('free',{price:''});assert(!f.shown());f.store();assert(f.shown());f.click('purchase');f.click('purchase');
+  f.store('free',{price:''});assert(!f.shown());f.store();assert(f.shown());
+  assert.equal(f.dom.price.textContent,'US$2.99');
+  f.store('free',{price:'¥20.00'});assert.equal(f.dom.price.textContent,'¥20.00');
+  f.click('purchase');f.click('purchase');
   assert.equal(f.sent('buy').length,1);f.store('pending');f.click('purchase');assert.equal(f.sent('restore').length,1);
   f.store('free');assert(f.dom.paper.hidden);f.click();assert(!f.shown())
 }

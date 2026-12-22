@@ -1,6 +1,6 @@
 {
   "app": {
-    "bundleName": "io.bolin.minimaltrackpad.harmony",
+    "bundleName": "io.bolin.minimaltrackpad",
     "vendor": "Bolin",
     "versionCode": 130,
     "versionName": "1.0.0",

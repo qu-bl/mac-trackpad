@@ -6,14 +6,19 @@ import { stripTypeScriptTypes } from 'node:module';
 const source=readFileSync(new URL('../entry/src/main/ets/store/Store.ets',import.meta.url),'utf8')
   .replace(/^import .*;$/gm,'');
 const js=stripTypeScriptTypes(source,{mode:'transform'});
-const app='local-only',sku='local-sku';
+const offer=JSON.parse(readFileSync(new URL('../iap-product.json5',import.meta.url),'utf8'));
+assert.equal(offer.productType,'NONCONSUMABLE');
+assert.equal(offer.baseCurrency,'USD');
+assert.equal(offer.basePrice,'2.99');
+const app='local-only',sku=offer.productId;
+const cents=Number(offer.basePrice.replace('.',''));
 let instance=0;
 async function fixture(environment='SANDBOX'){
   const messages=[],calls=[];
-  const f={messages,calls,visible:true,amount:'¥18',owned:[],receipt:{},latest:()=>messages.at(-1)};
+  const f={messages,calls,visible:true,amount:'US$'+offer.basePrice,microPrice:cents*10000,owned:[],receipt:{},latest:()=>messages.at(-1)};
   const order=(mod={})=>({applicationId:app,environment,productType:'1',productId:sku,
     purchaseToken:'private-token',purchaseOrderId:'private-id',purchaseTime:Date.now(),
-    price:1800,currency:'CNY',...mod});
+    price:cents,currency:offer.baseCurrency,...mod});
   f.order=order;
   const fake={
     SKU:sku,ENVIRONMENT:environment,APP_ID:environment==='OFF'?'':app,
@@ -23,7 +28,7 @@ async function fixture(environment='SANDBOX'){
       ProductType:{NONCONSUMABLE:1},PurchaseQueryType:{CURRENT_ENTITLEMENT:'current'},
       async queryProducts(ctx,request){
         calls.push('prices');assert.deepEqual(request.productIds,[sku]);
-        return [{id:sku,type:1,localPrice:f.amount,microPrice:f.amount?18000000:0}];
+        return [{id:sku,type:1,localPrice:f.amount,microPrice:f.microPrice}];
       },
       async queryPurchases(ctx,request){
         calls.push('history');assert.equal(request.queryType,'current');
@@ -60,12 +65,14 @@ async function fixture(environment='SANDBOX'){
 {
   const f=await fixture();
   await f.perform('refresh');assert.equal(f.latest().state,'free');
-  f.amount='¥20';await f.perform('buy');
+  assert.equal(f.latest().price,'US$2.99');
+  // Simulate a new storefront quote. Never infer an exchange rate or bill the old quote.
+  f.amount='¥20';f.microPrice=20000000;await f.perform('buy');
   assert.equal(f.latest().price,'¥20');assert.equal(f.count('purchase'),0);
   f.error=1001860000;await f.perform('buy');
   assert.equal(f.latest().state,'free');assert.equal(f.count('finish'),0);
   f.error=1001860051;await f.perform('buy');assert.equal(f.latest().state,'pending');
-  f.owned=[f.order()];await f.perform('restore');
+  f.owned=[f.order({currency:'CNY',price:2000})];await f.perform('restore');
   assert.equal(f.latest().state,'unlocked');assert.equal(f.latest().restored,true);
   assert.equal(f.latest().freshPurchase,false);assert.equal(f.count('finish'),1);
   await f.perform('buy');assert.equal(f.count('finish'),1);assert.equal(f.count('purchase'),2);
@@ -105,4 +112,11 @@ for(const change of [{invalid:true},{applicationId:'wrong'},{productId:'other'},
   const f=await fixture();f.history=()=>({purchaseDataList:[],continuationToken:'repeat'});
   await f.perform('refresh');assert.equal(f.latest().state,'unavailable');assert.equal(f.count('history'),2);
 }
-console.log('PASS 17 offline IAP scenarios: OFF, price changes, cancellation, restore, deduplication, lifecycle, fresh purchase gate, invalid receipts, pagination and retry');
+{
+  const f=await fixture();
+  f.amount='';f.microPrice=0;
+  await f.perform('refresh');await f.perform('buy');
+  assert.equal(f.latest().state,'unavailable');assert.equal(f.latest().price,'');
+  assert.equal(f.count('purchase'),0);
+}
+console.log('PASS offline IAP scenarios: OFF, USD base, local prices, missing quote, price changes, cancellation, restore, deduplication, lifecycle, fresh purchase gate, invalid receipts, pagination and retry');

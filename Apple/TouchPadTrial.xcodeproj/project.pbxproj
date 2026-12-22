@@ -210,7 +210,7 @@
             outputPaths = ("$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/aoa-transport",);
             runOnlyForDeploymentPostprocessing = 0;
             shellPath = /bin/sh;
-            shellScript = "set -eu\n[ \"$CONFIGURATION\" = Debug ] || exit 0\nout=\"$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH/aoa-transport\"\nmkdir -p \"$(dirname \"$out\")\"\nargs=\"\"\nfor arch in $ARCHS; do args=\"$args -arch $arch\"; done\nxcrun --sdk macosx clang -O2 $args -mmacosx-version-min=\"$MACOSX_DEPLOYMENT_TARGET\" \"$SRCROOT/HostTools/aoa_transport.c\" -framework IOKit -framework CoreFoundation -o \"$out\"\nif [ \"$CODE_SIGNING_ALLOWED\" != NO ]; then\n    /usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" --timestamp=none \"$out\"\nfi\n";
+            shellScript = "set -eu\nout=\"$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH/aoa-transport\"\nmkdir -p \"$(dirname \"$out\")\"\nargs=\"\"\nfor arch in $ARCHS; do args=\"$args -arch $arch\"; done\nxcrun --sdk macosx clang -O2 $args -mmacosx-version-min=\"$MACOSX_DEPLOYMENT_TARGET\" \"$SRCROOT/HostTools/aoa_transport.c\" -framework IOKit -framework CoreFoundation -o \"$out\"\nif [ \"$CODE_SIGNING_ALLOWED\" != NO ]; then\n    /usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" --timestamp=none \"$out\"\nfi\n";
         };
 /* End PBXShellScriptBuildPhase section */
 
@@ -276,12 +276,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = MacAppIcon;
 
                 ENABLE_HARDENED_RUNTIME = YES;
-                SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) PAD_APPLE_COMPANION";
+                SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) PAD_MULTIPLATFORM";
                 DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
                 EXCLUDED_SOURCE_FILE_NAMES = "MacTestTrackpad.icon mobile.cnf MobileFrames.swift MobilePairing.swift android_wifi.py AndroidHostUSB.swift AndroidWiFiHost.swift AppleMagicKeyboard-MXCK3.png AppleMagicTrackpad-MXK93.png";
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = "TouchMac-Info.plist";
+				INFOPLIST_FILE = "TouchMac-Local-Info.plist";
 				MACOSX_DEPLOYMENT_TARGET = 26.6;
 				PRODUCT_BUNDLE_IDENTIFIER = example.local.pad.mac;
 				PRODUCT_NAME = TouchMac;

@@ -73,10 +73,11 @@ for(const key of ['click','keyboardDown','keyboardUp','enrolled','unknown'])post
 post('contacts',{points:[{x:0.1,y:0.2}]});assert.deepEqual(frames,[5,24,25,23]);
 post('pair');post('pair');await tick();await tick();
 assert.equal(scanCount,1);assert.deepEqual(tickets,['local-test']);
+const download='https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.94-88.zip';
 for(const url of ['file:///foo','https://invalid.example',root+'-other',root]){
   post('link',{url});post('copy',{text:url});
 }
-assert.deepEqual(copied,[root]);assert.deepEqual(opened,[root]);
+assert.deepEqual(copied,[]);post('copy',{text:download});assert.deepEqual(copied,[download]);assert.deepEqual(opened,[root]);
 post('restore');post('buy');post('unlocked');post('qianji');assert.deepEqual(billing,['restore','buy']);
 pause();assert.ok(!running&&!keep.at(-1)&&!last('active').active);
 post('send',{key:'click'});post('buy');post('copy',{text:root});post('pair');

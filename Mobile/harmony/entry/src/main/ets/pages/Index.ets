@@ -12,6 +12,7 @@ import { Point, command, contacts } from '../core/Wire';
 import { Box, Insets, posture, split } from '../core/Display';
 
 const REPO: string = 'https://github.com/qu-bl/mac-trackpad';
+const MAC_DOWNLOAD: string = 'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.94-88.zip';
 const PAGES: string[] = [REPO, REPO + '/issues', REPO + '/blob/main/docs/privacy.md'];
 
 interface Request {
@@ -240,7 +241,7 @@ struct Index {
         this.saveGuide();
         break;
       case 'copy':
-        if (req.text === REPO) this.copyRepo();
+        if (req.text === MAC_DOWNLOAD) this.copyMacDownload();
         break;
       case 'link':
         if (req.url && PAGES.includes(req.url)) this.visit(req.url);
@@ -264,9 +265,9 @@ struct Index {
     }
   }
 
-  private async copyRepo(): Promise<void> {
+  private async copyMacDownload(): Promise<void> {
     try {
-      const clip = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, REPO);
+      const clip = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, MAC_DOWNLOAD);
       await pasteboard.getSystemPasteboard().setData(clip);
     } catch {
       this.post(new Notice('复制失败，请稍后重试。'));
