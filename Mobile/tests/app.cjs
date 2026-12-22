@@ -89,18 +89,34 @@ function tap(f,n=1,duration=72,p=pts(n)){
 function swipe(f,n,x,y,gap=56,start=pts(n),duration=70,finish=pts(n,x,y,gap)){
   f.touch('start',start);f.tick(duration);f.touch('move',finish);f.tick(15);f.touch('end',[],finish)
 }
-function intro(platform,local=false){
+function intro(platform){
   const f=run(platform,false);
-  if(local){
-    f.emit({type:'connection',connected:false,paired:false,route:'offline'});
-    f.messages.length=0;
-  }
+  f.emit({type:'connection',connected:false,paired:false,route:'offline'});
+  for(const id of ['help','pair','offlinePair','scanHelp','replay'])assert(!f.dom[id]);
   f.store();f.click('begin');assert(!f.dom.welcome.hidden);
-  f.tick(1500);f.click('copy');assert.equal(f.sent('copy').at(-1).text,'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.94-88.zip');f.click('begin');assert(!f.dom.connection.hidden);
-  f.tick(local?700:9980);
-  if(local){assert.equal(f.dom.learn.textContent,'先体验手势');assert(!f.dom.pair.hidden)}
-  f.click('learn');assert(!f.dom.lesson.hidden);
-  if(local){f.foreground();assert(!f.dom.directions.textContent.includes('重新连接'))}
+  f.tick(1500);f.click('privacy');
+  assert.equal(f.sent('link').at(-1).url,'https://github.com/qu-bl/mac-trackpad/blob/main/docs/privacy.md');
+  assert(!f.dom.welcome.hidden&&f.dom.cover.hidden);
+  f.click('copy');
+  assert.equal(f.sent('copy').at(-1).text,'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip');
+  assert.equal(f.dom.copyTitle.textContent,'已复制，在 Mac 上打开即可下载');
+  f.click('begin');assert(!f.dom.connection.hidden);
+  f.tick(12000);f.click();assert(!f.dom.connection.hidden);
+  f.emit({type:'connection',connected:true,paired:false,route:'wifi'});
+  f.tick(12000);f.click('learn');assert(!f.dom.connection.hidden);
+  assert.equal(f.dom.connectTitle.textContent,'请先使用数据线连接到电脑');
+  f.connected();assert.equal(f.dom.connectionState.textContent,'正在连接电脑');
+  f.tick(2400);assert.equal(f.dom.connectionState.textContent,'已建立连接');
+  f.tick(1500);assert.equal(f.dom.connectionState.textContent,'已记住该设备');
+  f.tick(1600);assert.equal(f.dom.connectTitle.textContent,'现在可以拔出数据线了');
+  f.emit({type:'connection',connected:false,paired:true,route:'offline'});
+  f.tick(2010);f.click();assert(!f.dom.connection.hidden&&!f.dom.learn.classList.contains('ready'));
+  f.connected();f.tick(7499);f.click('learn');assert(!f.dom.connection.hidden);
+  f.tick(1);f.click('learn');assert(!f.dom.lesson.hidden);
+  f.emit({type:'connection',connected:false,paired:true,route:'offline'});
+  assert.equal(f.dom.directions.textContent,'请重新连接 Mac 后继续。');
+  f.emit({type:'connection',connected:true,paired:true,route:'bluetooth'});
+  assert.equal(f.dom.directions.textContent,'单指滑动，移动 Mac 上的指针。');
   const lessons=[
     ()=>swipe(f,1,12,0),()=>tap(f),()=>{tap(f);f.tick(78);tap(f)},
     ()=>swipe(f,2,2,20),()=>{tap(f,2);f.tick(275)},()=>{tap(f,2);f.tick(78);tap(f,2)},
@@ -120,15 +136,7 @@ function intro(platform,local=false){
   assert.equal(f.dom.hand.dataset.pose,'18');f.tick(3041);
   assert(f.shown());f.click();assert.equal(f.sent('completed').length,1);
   f.tick(6000);assert(!f.shown());
-  if(local){
-    assert(!f.dom.offlinePair.hidden);assert.equal(f.sent('send').length,0);assert.equal(f.sent('contacts').length,0);
-    f.click('offlinePair');assert.equal(f.sent('pair').length,1);
-    f.click('help');assert(!f.dom.replay.hidden);f.click('replay');assert(!f.dom.lesson.hidden);
-    f.emit({type:'back'});f.connected();assert(f.dom.offlinePair.hidden);
-    tap(f);assert(f.sent('send').some(m=>m.key==='click'));
-  }
 }
-intro('harmony',true);
 {
   const f=run('android',false);
   f.tick(1510);f.click('begin');f.tick(10000);f.click('learn');
@@ -149,7 +157,7 @@ for(const platform of ['android','harmony']){
   f.touch('end',[],pts(1));f.tick(101);assert(f.shown());f.click('continue');
   f.foreground();f.tick(2250);f.active(false);f.tick(11000);f.active(true);f.tick(4999);assert(!f.shown());f.tick(1);assert(f.shown());
   f.click('why');
-  assert(!f.dom.cover.hidden&&!f.dom.aboutSupport.hidden&&f.dom.aboutPad.hidden);
+  assert(!f.dom.cover.hidden&&!f.dom.aboutSupport.hidden&&!f.dom.aboutPad);
   assert.equal(f.dom.sheetTitle.textContent,platform==='android'?'为什么会看到这个页面？':'既然已经开源为什么还要收费？');
   assert.equal(f.dom.sourceAddress.textContent,'https://github.com/qu-bl/mac-trackpad');
   f.click('sourceAddress');

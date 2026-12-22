@@ -1,54 +1,194 @@
-import AppKit
-import CoreImage
-import SwiftUI
+import CoreBluetooth
+import CryptoKit
+import Foundation
 
-@MainActor final class PairingSheet:NSObject,NSWindowDelegate {
-    private var window:NSWindow?
-    private var cancelled:(()->Void)?
-    func present(platform:ControllerPlatform,pin:Data,ticket:Data,cancel:@escaping()->Void)throws {
-        guard pin.count==32,ticket.count==32,let filter=CIFilter(name:"CIQRCodeGenerator") else {
-            throw CocoaError(.fileWriteUnknown)
-        }
-        let hex:(Data)->String={$0.map{String(format:"%02x",$0)}.joined()}
-        let code="BP1:"+hex(pin)+":"+hex(ticket)
-        filter.setValue(Data(code.utf8),forKey:"inputMessage")
-        filter.setValue("M",forKey:"inputCorrectionLevel")
-        guard let source=filter.outputImage?.transformed(by:.init(scaleX:8,y:8)),
-              let pixels=CIContext().createCGImage(source,from:source.extent) else {
-            throw CocoaError(.fileWriteUnknown)
-        }
-        let content = VStack(spacing:14){
-            Text("扫码连接这台 Mac").font(.title2.bold())
-            Image(decorative:pixels,scale:1).resizable().interpolation(.none)
-                .frame(width:260,height:260).padding(22).background(Color.white)
-                .clipShape(RoundedRectangle(cornerRadius:12))
-            Text("在同一局域网内，用极简触控板扫码。\n仅向你信任的设备展示，扫码成功后可控制这台 Mac。")
-                .multilineTextAlignment(.center).font(.system(size:13))
-            Text("两分钟内有效，仅限一次。关闭窗口即可取消。")
-                .font(.caption).foregroundStyle(.secondary)
-        }.padding(24).frame(width:420)
-        let panel=NSWindow(contentViewController:NSHostingController(rootView:content))
-        panel.styleMask=[.titled,.closable]
-        panel.title="极简触控板 · "+platform.display
-        panel.sharingType = .none
-        panel.isRestorable=false
-        panel.isReleasedWhenClosed=false
-        panel.delegate=self
-        window=panel;cancelled=cancel
-        panel.level = .floating
-        panel.center()
-        panel.makeKeyAndOrderFront(nil)
-        panel.orderFrontRegardless()
+// The advertised IDs identify a transport only. Neither discovery nor a GATT
+// connection establishes trust. Each platform uses its own USB-issued key.
+struct MobileBLEProtocol {
+    static let serviceID=CBUUID(string:"533DCA70-F64B-4E22-9B69-0E2F7CB91C30")
+    static let channels:[ControllerPlatform:CBUUID]=[
+        .android:CBUUID(string:"533DCA71-F64B-4E22-9B69-0E2F7CB91C30"),
+        .harmony:CBUUID(string:"533DCA72-F64B-4E22-9B69-0E2F7CB91C30")
+    ]
+    struct Peer:Hashable {
+        let central:UUID
+        let platform:ControllerPlatform
     }
-    func dismiss(){
-        cancelled=nil
-        window?.delegate=nil
-        window?.close()
-        window=nil
+    enum Failure:Error {case unauthorized, malformed, offset}
+    private struct Session {
+        let response:Data
+        let key:SymmetricKey
+        var sequence:UInt32=0
+        var packet=Data()
+        var expires:TimeInterval
+
+        init(token:Data,challenge:Data,now:TimeInterval) {
+            let server=SymmetricKey(size:.bits128).withUnsafeBytes { Data($0) }
+            let root=SymmetricKey(data:token)
+            func derive(_ label:String)->Data {
+                Data(HMAC<SHA256>.authenticationCode(for:Data(label.utf8)+challenge+server,using:root))
+            }
+            response=server+derive("pad1-auth").prefix(16)
+            key=SymmetricKey(data:derive("pad1-data"))
+            expires=now+8
+        }
+
+        mutating func receive(_ data:Data,now:TimeInterval) throws ->[Data] {
+            let maximum=8*9+16
+            guard data.count>1,data.first==2 || data.first==3,
+                  packet.count+data.count-1<=maximum else{throw Failure.malformed}
+            // Start a single deadline for the entire packet, independent of MTU.
+            if packet.isEmpty {expires=now+2}
+            packet.append(contentsOf:data.dropFirst())
+            if data.first==2 {
+                guard packet.count<maximum else{throw Failure.malformed}
+                return []
+            }
+            guard packet.count>=25,(packet.count-16)%9==0,sequence<UInt32.max else{throw Failure.malformed}
+            let nonce=Data(repeating:0,count:8)+withUnsafeBytes(of:sequence.bigEndian){Data($0)}
+            let box=try AES.GCM.SealedBox(nonce:AES.GCM.Nonce(data:nonce),
+                                          ciphertext:packet.dropLast(16),tag:packet.suffix(16))
+            let clear=try AES.GCM.open(box,using:key)
+            var frames=[Data]()
+            for i in stride(from:0,to:clear.count,by:9) {
+                let frame=clear.subdata(in:i..<i+9)
+                guard MobileFrames.valid(frame) else{throw Failure.malformed}
+                frames.append(frame)
+            }
+            sequence+=1
+            packet.removeAll(keepingCapacity:true)
+            expires=now+8
+            return frames
+        }
     }
-    func windowWillClose(_ notification:Notification) {
-        let action=cancelled
-        window=nil;cancelled=nil
-        action?()
+
+    private var credentials=[ControllerPlatform:Data]()
+    private var sessions=[Peer:Session]()
+    var enabled:Bool {!credentials.isEmpty}
+
+    mutating func update(_ keys:[ControllerPlatform:Data],now:TimeInterval) {
+        let valid=keys.filter {Self.channels[$0.key] != nil && $0.value.count==32}
+        sessions=sessions.filter {peer,session in
+            session.expires>now && valid[peer.platform] != nil && valid[peer.platform]==credentials[peer.platform]
+        }
+        credentials=valid
+    }
+    mutating func resetSessions(){sessions.removeAll()}
+    func read(_ peer:Peer,offset:Int,now:TimeInterval)throws ->Data {
+        guard let session=sessions[peer],session.expires>now else{throw Failure.unauthorized}
+        guard (0...session.response.count).contains(offset) else{throw Failure.offset}
+        return Data(session.response.dropFirst(offset))
+    }
+    mutating func write(_ data:Data,from peer:Peer,now:TimeInterval)throws ->[Data] {
+        guard let token=credentials[peer.platform] else{throw Failure.unauthorized}
+        // Take ownership while parsing. A malformed, expired or unauthenticated
+        // packet destroys this session, including its partial ciphertext.
+        let previous=sessions.removeValue(forKey:peer)
+        if data.first==1 {
+            guard data.count==17,sessions.count<8 else{throw Failure.malformed}
+            sessions[peer]=Session(token:token,challenge:Data(data.dropFirst()),now:now)
+            return []
+        }
+        guard var session=previous,session.expires>now else{throw Failure.unauthorized}
+        let frames=try session.receive(data,now:now)
+        sessions[peer]=session
+        return frames
+    }
+}
+
+// Called from MacModel's regular status tick and from trust changes. CoreBluetooth
+// dispatches all callbacks on the same main queue as input ownership changes.
+@MainActor final class MobileBluetoothHost:NSObject,@preconcurrency CBPeripheralManagerDelegate {
+    private let onFrame:(ControllerPlatform,Data)->Void
+    private var manager:CBPeripheralManager?
+    private var protocolState=MobileBLEProtocol()
+    private enum Publication {case idle, adding, published, advertising}
+    private var publication:Publication = .idle
+    private var retryAfter:TimeInterval=0
+    private var now:TimeInterval {ProcessInfo.processInfo.systemUptime}
+
+    init(onFrame:@escaping(ControllerPlatform,Data)->Void){
+        self.onFrame=onFrame
+        super.init()
+    }
+    func update(_ credentials:[ControllerPlatform:Data]) {
+        protocolState.update(credentials,now:now)
+        guard protocolState.enabled else {
+            if let manager {
+                manager.delegate=nil
+                if manager.state == .poweredOn {
+                    manager.stopAdvertising()
+                    manager.removeAllServices()
+                }
+                self.manager=nil
+            }
+            publication = .idle
+            return
+        }
+        if manager==nil {manager=CBPeripheralManager(delegate:self,queue:.main)}
+        else {publishIfNeeded()}
+    }
+    private func publishIfNeeded(){
+        guard let manager,manager.state == .poweredOn,protocolState.enabled,now>=retryAfter else{return}
+        switch publication {
+        case .idle:
+            let service=CBMutableService(type:MobileBLEProtocol.serviceID,primary:true)
+            service.characteristics=MobileBLEProtocol.channels.values.map {
+                CBMutableCharacteristic(type:$0,properties:[.read,.write],value:nil,permissions:[.readable,.writeable])
+            }
+            publication = .adding
+            manager.add(service)
+        case .published:
+            publication = .advertising
+            manager.startAdvertising([CBAdvertisementDataServiceUUIDsKey:[MobileBLEProtocol.serviceID]])
+        case .adding,.advertising:break
+        }
+    }
+    func peripheralManagerDidUpdateState(_ peripheral:CBPeripheralManager) {
+        guard peripheral===manager else{return}
+        if peripheral.state == .poweredOn {publishIfNeeded()}
+        else {
+            protocolState.resetSessions()
+            publication = .idle
+        }
+    }
+    func peripheralManager(_ peripheral:CBPeripheralManager,didAdd service:CBService,error:Error?) {
+        guard peripheral===manager,publication == .adding,service.uuid==MobileBLEProtocol.serviceID else{return}
+        guard error==nil else{publication = .idle;retryAfter=now+5;return}
+        publication = .published
+        publishIfNeeded()
+    }
+    func peripheralManagerDidStartAdvertising(_ peripheral:CBPeripheralManager,error:Error?) {
+        guard peripheral===manager,publication == .advertising else{return}
+        if error != nil {publication = .published;retryAfter=now+5}
+    }
+    private func peer(_ request:CBATTRequest)->MobileBLEProtocol.Peer? {
+        guard let platform=MobileBLEProtocol.channels.first(where:{$0.value==request.characteristic.uuid})?.key else{return nil}
+        return .init(central:request.central.identifier,platform:platform)
+    }
+    func peripheralManager(_ peripheral:CBPeripheralManager,didReceiveRead request:CBATTRequest) {
+        guard peripheral===manager,let peer=peer(request) else{
+            peripheral.respond(to:request,withResult:.readNotPermitted);return
+        }
+        do {
+            request.value=try protocolState.read(peer,offset:request.offset,now:now)
+            peripheral.respond(to:request,withResult:.success)
+        } catch MobileBLEProtocol.Failure.offset {peripheral.respond(to:request,withResult:.invalidOffset)}
+        catch {peripheral.respond(to:request,withResult:.insufficientAuthorization)}
+    }
+    func peripheralManager(_ peripheral:CBPeripheralManager,didReceiveWrite requests:[CBATTRequest]) {
+        guard let request=requests.first else{return}
+        // Clients fragment at the application layer and await a response per write.
+        guard peripheral===manager,requests.count==1,let peer=peer(request),let data=request.value else{
+            peripheral.respond(to:request,withResult:.writeNotPermitted);return
+        }
+        guard request.offset==0 else{peripheral.respond(to:request,withResult:.invalidOffset);return}
+        do {
+            let frames=try protocolState.write(data,from:peer,now:now)
+            peripheral.respond(to:request,withResult:.success)
+            for frame in frames {onFrame(peer.platform,frame)}
+        } catch MobileBLEProtocol.Failure.malformed {
+            peripheral.respond(to:request,withResult:.invalidAttributeValueLength)
+        } catch {peripheral.respond(to:request,withResult:.insufficientAuthorization)}
     }
 }

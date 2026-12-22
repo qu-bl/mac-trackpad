@@ -1,15 +1,15 @@
 # 极简触控板使用帮助
 
-使用手机或平板控制 Mac。iPhone 和 iPad 首次连接需要 USB 数据线。安卓和鸿蒙也支持局域网扫码配对。无需注册应用账号。
+用手机或平板控制 Mac。首次连接时，请用 USB 数据线在 Mac 上登记设备。无需注册应用账号。
 
 适用版本为 Android 8.0 及以上或 iOS、iPadOS 17.0 及以上，Mac 配套端需要 macOS 26.6 或更新版本，支持 Apple 芯片和 Intel 处理器。
 
 ## Android 和鸿蒙
 
-1. [下载安装 Android APK](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-131.apk)，鸿蒙用户请使用对应的原生客户端。Mac 上请退出旧版接收端，安装[多平台 Mac 配套端 0.1.94（88）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.94-88.zip)，可[核对校验值](../downloads/SHA256SUMS.txt)。
+1. [下载安装 Android APK](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-132.apk)，鸿蒙用户请使用对应的原生客户端。Mac 上请退出旧版接收端，安装[多平台 Mac 配套端 0.1.96（90）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip)，可[核对校验值](../downloads/SHA256SUMS.txt)。
 2. 解压后将 TouchMac.app 拖入「应用程序」并启动。在「系统设置 → 隐私与安全性 → 辅助功能」允许该应用控制电脑。
-3. 手机和平板可以先点「先体验手势」离线练习。连接时，用数据线接入支持 USB 配件模式的设备，在菜单栏登记并允许配件连接。也可以在同一局域网打开 Mac 菜单栏中的临时配对码，在手机端选择「扫描 Mac 配对码」。
-4. 无线接收需要 Mac 的 /usr/bin/python3。若系统提示安装命令行工具，请完成安装后重启配套端。如果扫码失败，请确认相机和本地网络权限，重新生成临时配对码，并避免使用隔离设备的访客网络。
+3. 用数据线接入支持 USB 配件模式的设备，允许配件连接，在 Mac 菜单栏核对并登记。看到「已记住该设备」后按引导继续。升级至有线信任版本后，请先重新插线登记。
+4. 拔线后可通过同一局域网自动重连。Mac 需要 /usr/bin/python3，若提示安装命令行工具，请完成安装后重启配套端。局域网不可用时，鸿蒙和 Android 12 及以上设备可通过蓝牙重连。请允许蓝牙或附近设备权限。
 
 Android 的触控板和键盘永久免费。支持页可以轻点空白处关闭。点「前往千机百变」会尝试打开应用或其 Google Play 页面。
 
@@ -50,7 +50,7 @@ iPad 展开键盘后，下方白色边框内可以移动指针。首次练习时
 
 **更换设备。** 在 Mac 配套端移除旧登记，接线后重新核对并登记新设备。
 
-**iPhone 和 iPad 的购买和恢复。** 免费使用没有时间限制。一次性买断会取消偶尔出现的支持页，不会自动续费。价格以 Apple 购买确认页为准。使用原购买账户，在支持页选择「恢复购买」。欢迎页、连接页或断开连接时，可从右上角的 ⓘ 打开「使用帮助」，再选择「买断与恢复购买」。未显示价格时可重新获取，重试查询不会扣款。
+**iPhone 和 iPad 的购买和恢复。** 免费使用没有时间限制。一次性买断会取消偶尔出现的支持页，不会自动续费。价格以 Apple 购买确认页为准。使用原购买账户，在支持页选择「恢复购买」。未显示价格时可重新获取，重试查询不会扣款。
 
 ## 联系维护者
 

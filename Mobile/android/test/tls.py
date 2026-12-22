@@ -13,14 +13,14 @@ with tempfile.TemporaryDirectory() as scratch, socket.socket() as server:
         stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     ctx, _ = wifi.context(scratch)
     pin = hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert.read_text())).digest()
-    token, ticket = os.urandom(32), os.urandom(32)
-    auth = wifi.Authorization(token + ticket)
+    token = os.urandom(32)
+    auth = wifi.Authorization(token)
     server.bind(('127.0.0.1', 0))
     server.listen()
     server.settimeout(6)
     results = []
     def run():
-        for idx in range(6):
+        for idx in range(5):
             frames = []
             client, _ = server.accept()
             with client:
@@ -41,9 +41,9 @@ with tempfile.TemporaryDirectory() as scratch, socket.socket() as server:
     thread = threading.Thread(target=run, daemon=True)
     thread.start()
     subprocess.run(['java','-cp',sys.argv[1],'io.bolin.trackpadusb.WifiTest'],
-        input=struct.pack('>I',server.getsockname()[1])+pin+ticket,check=True,timeout=25)
+        input=struct.pack('>I',server.getsockname()[1])+pin+token,check=True,timeout=25)
     thread.join(5)
     def f(tag,x=0,y=0): return struct.pack('<Bff',tag,x,y)
     good = [f(8),f(5),f(22,1),f(24,55),f(25,55),bytes([23,249,127])+bytes(6),f(8),f(0)]
-    assert results == [[],[],[wifi.ENROLLED]+good,[],good,[f(8),f(5),f(8),f(0)]], [[x[0] for x in row] for row in results]
+    assert results == [[],[],good,good,[f(8),f(5),f(8),f(0)]], [[x[0] for x in row] for row in results]
     print('PASS Mac host received byte-exact click, key, contacts, idle heartbeat and disconnect events')

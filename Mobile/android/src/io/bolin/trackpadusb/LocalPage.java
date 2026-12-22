@@ -17,8 +17,7 @@ final class LocalPage extends WebViewClient {
     LocalPage(PadActivity activity) { this.activity = activity; assets = activity.getAssets(); }
 
     static boolean allowed(String url) {
-        return REPO.equals(url) || (REPO + "/issues").equals(url) ||
-                (REPO + "/blob/main/docs/privacy.md").equals(url);
+        return REPO.equals(url) || (REPO + "/blob/main/docs/privacy.md").equals(url);
     }
     @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest request) {
         if (request.isForMainFrame() && request.hasGesture()) activity.link(request.getUrl().toString());

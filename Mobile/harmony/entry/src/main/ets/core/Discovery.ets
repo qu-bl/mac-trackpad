@@ -17,7 +17,7 @@ function readTxt(info: mdns.LocalServiceInfo, key: string): string {
 }
 
 // Discovery data is untrusted. The only trust anchor is the SHA-256 fingerprint
-// previously obtained over the physical USB connection or through the QR code.
+// previously obtained over the physical USB connection.
 async function certificate(info: mdns.LocalServiceInfo, pin: Uint8Array): Promise<string> {
   if (readTxt(info, 'v') !== '3') return '';
   let encoded = '';
@@ -37,8 +37,7 @@ async function certificate(info: mdns.LocalServiceInfo, pin: Uint8Array): Promis
 export class WiFi {
   private ctx: common.UIAbilityContext;
   private credential: Uint8Array;
-  private provisional: boolean;
-  private up: (secret: Uint8Array) => void;
+  private up: () => void;
   private down: () => void;
   private browser: mdns.DiscoveryService | null = null;
   private tls: socket.TLSSocket | null = null;
@@ -48,16 +47,19 @@ export class WiFi {
   private limit: number = -1;
   private response: Response = new Response();
 
-  constructor(ctx: common.UIAbilityContext, credential: Uint8Array, provisional: boolean,
-    up: (secret: Uint8Array) => void, down: () => void) {
+  constructor(ctx: common.UIAbilityContext, credential: Uint8Array,
+    up: () => void, down: () => void) {
     this.ctx = ctx;
     this.credential = credential.slice();
-    this.provisional = provisional;
     this.up = up;
     this.down = down;
   }
 
   start(): void {
+    if (!validPair(this.credential)) {
+      this.fail();
+      return;
+    }
     try {
       this.limit = setTimeout(() => this.fail(), 8500);
       const browser = mdns.createDiscoveryService(this.ctx, '_bolinpad._tcp');
@@ -122,20 +124,15 @@ export class WiFi {
       this.fail();
       return;
     }
-    const status = this.response.accept(data, this.provisional);
+    const status = this.response.accept(data);
     if (status === 0) return;
     if (status < 0) {
       this.fail();
       return;
     }
-    if (status === 2) this.credential.set(this.response.token(), 32);
-    if (!validPair(this.credential)) {
-      this.fail();
-      return;
-    }
     this.ready = true;
     clearTimeout(this.limit);
-    this.up(this.credential.slice());
+    this.up();
   }
 
   async write(frame: Uint8Array): Promise<void> {

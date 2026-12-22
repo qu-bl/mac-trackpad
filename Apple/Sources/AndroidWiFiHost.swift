@@ -7,7 +7,7 @@ struct AndroidWiFiIdentity {
     let folder:URL
     let token:Data
     let enroll:Data
-    static func randomSecret() throws ->Data {
+    private static func randomSecret() throws ->Data {
         var d=Data(count:32)
         let status=d.withUnsafeMutableBytes{ SecRandomCopyBytes(kSecRandomDefault,32,$0.baseAddress!) }
         guard status==errSecSuccess else{throw CocoaError(.fileWriteUnknown)}
@@ -93,9 +93,9 @@ struct AndroidWiFiIdentity {
     private var process:Process?
     private var pipe:Pipe?
     private var buf=Data()
-    func start(identity:AndroidWiFiIdentity,ticket:Data?=nil,paired:@escaping()->Void,
+    func start(identity:AndroidWiFiIdentity,
                frames:@escaping(Data)->Void,disconnected:@escaping()->Void,closed:@escaping()->Void) throws {
-        guard process == nil, ticket == nil || ticket?.count==32,
+        guard process == nil, identity.token.count==32,
               let script=Bundle.main.url(forResource:"android_wifi",withExtension:"py") else{throw CocoaError(.fileNoSuchFile)}
         let p=Process(), output=Pipe(),input=Pipe()
         p.executableURL=URL(fileURLWithPath:"/usr/bin/python3")
@@ -111,7 +111,6 @@ struct AndroidWiFiIdentity {
                 while self.buf.count>=9 {
                     let f=Data(self.buf.prefix(9));self.buf.removeFirst(9)
                     if f==MobileFrames.offline {disconnected()}
-                    else if f==MobileFrames.enrollment {paired()}
                     else if MobileFrames.valid(f) {frames(f)}
                     else {self.stop();closed();return}
                 }
@@ -119,7 +118,7 @@ struct AndroidWiFiIdentity {
         }
         do {
             try p.run();process=p;pipe=output
-            try input.fileHandleForWriting.write(contentsOf:identity.token+(ticket ?? Data()))
+            try input.fileHandleForWriting.write(contentsOf:identity.token)
             try input.fileHandleForWriting.close()
         } catch {stop();throw error}
     }

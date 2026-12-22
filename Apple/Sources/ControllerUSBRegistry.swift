@@ -14,6 +14,11 @@ struct ControllerUSBDevice:Identifiable, Equatable, Sendable {
     var shortID:String {String(serial.suffix(5))}
 }
 enum ControllerUSBRegistry {
+    // Older releases stored synthetic IDs for devices never seen on USB.
+    static func isUSBSerial(_ serial:String)->Bool {
+        !serial.isEmpty && serial.utf8.count < 256 && !serial.hasPrefix("Wi-Fi:")
+    }
+
     // A USB vendor is only a label for an unregistered candidate. A remembered
     // serial remains in its original slot, even after accessory mode changes VID.
     static func mobilePlatform(vendor:Int,serial:String,android:String?,harmony:String?)->ControllerPlatform {
@@ -33,7 +38,7 @@ enum ControllerUSBRegistry {
         while true{
             let d=IOIteratorNext(iter);if d==0{break}
             defer{IOObjectRelease(d)}
-            guard let serial=prop(d,"USB Serial Number") as? String,!serial.isEmpty,serial.utf8.count<256 else{continue}
+            guard let serial=prop(d,"USB Serial Number") as? String,isUSBSerial(serial) else{continue}
             let vendor=(prop(d,"idVendor") as? NSNumber)?.intValue ?? 0
             let pid=(prop(d,"idProduct") as? NSNumber)?.intValue ?? 0
             let name=(prop(d,"USB Product Name") as? String) ?? ""

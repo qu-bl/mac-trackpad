@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Offline build, using only the Android SDK, JDK and ZXing Core.
+# Offline build, using only the Android SDK and JDK.
 set -euo pipefail
 cd "$(dirname "$0")"
 sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Library/Android/sdk}}"
@@ -8,12 +8,9 @@ export JAVA_HOME="${JAVA_HOME:-$studio_root/jbr/Contents/Home}"
 export PATH="$JAVA_HOME/bin:$PATH"
 platform="${PAD_ANDROID_JAR:-$sdk_root/platforms/android-36/android.jar}"
 tools="${PAD_BUILD_TOOLS:-$sdk_root/build-tools/36.0.0}"
-zxing="${ZXING_CORE:-$studio_root/plugins/android/lib/core-3.5.0.jar}"
-for need in "$tools/aapt2" "$tools/d8" "$tools/apksigner" "$tools/zipalign" "$platform" "$zxing"; do
+for need in "$tools/aapt2" "$tools/d8" "$tools/apksigner" "$tools/zipalign" "$platform"; do
     [[ -r "$need" ]] || { echo "缺少构建依赖 $need" >&2; exit 1; }
 done
-[[ "$(shasum -a 256 "$zxing" | cut -d' ' -f1)" = '9be8c1e5d2d2a155da6f64d3071128bb54d2c7725913079a3f7ca530bc9baedc' ]] ||
-    { echo '需要 ZXing Core 3.5.0 原始构件。' >&2; exit 1; }
 assets=../shared
 for required in index.html app.js app.css motion.js keyboard.js gestures.js keyboard.css hand.js hand-data.js icon.png; do
     [[ -s "$assets/$required" ]] || { echo "缺少 $assets/$required" >&2; exit 1; }
@@ -30,18 +27,17 @@ for item in "$assets"/*.js "$assets"/*.css "$assets"/index.html "$assets"/*.png 
     cp "$item" "$tmp/assets/"
 done
 python3 support/package.py "$tmp/assets"
-cp -R notices "$tmp/assets/"
 cp "$assets/icon.png" "$tmp/res/drawable-nodpi/ic_pad.png"
 "$tools/aapt2" compile --dir "$tmp/res" -o "$tmp/resources.zip"
 "$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml -A "$tmp/assets" \
     -o "$tmp/unsigned.apk" "$tmp/resources.zip"
-javac --release 8 -encoding UTF-8 -Xlint:-options -cp "$platform:$zxing" \
+javac --release 8 -encoding UTF-8 -Xlint:-options -cp "$platform" \
     -d "$tmp/classes" src/io/bolin/trackpadusb/*.java
 jar cf "$tmp/pad.jar" -C "$tmp/classes" .
-"$tools/d8" --min-api 26 --lib "$platform" --output "$tmp/dex" "$tmp/pad.jar" "$zxing"
+"$tools/d8" --min-api 26 --lib "$platform" --output "$tmp/dex" "$tmp/pad.jar"
 (cd "$tmp/dex"; zip -q -j ../unsigned.apk classes*.dex)
 "$tools/zipalign" -f -p 4 "$tmp/unsigned.apk" "$tmp/aligned.apk"
-name=MinimalTrackpad-1.0-131
+name=MinimalTrackpad-1.0-132
 variant=-debug
 if [[ "${PAD_RELEASE:-0}" == 1 ]]; then
     : "${PAD_KEYSTORE:?Provide a release keystore}" "${PAD_SIGNING_PASSWORD:?Provide the keystore password}" "${PAD_ALIAS:?Provide the key alias}"

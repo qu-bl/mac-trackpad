@@ -1,6 +1,25 @@
 import Foundation
 
-enum HostInputSource: Hashable { case appleCable, appleWireless, androidCable, androidWireless, harmonyCable, harmonyWireless }
+enum HostInputSource: Hashable {
+    case appleCable, appleWireless, androidCable, androidWireless, androidBluetooth, harmonyCable, harmonyWireless, harmonyBluetooth
+
+    // A lower-priority transport may take over only after disconnect or heartbeat loss.
+    var priority:Int {
+        switch self {
+        case .appleCable,.androidCable,.harmonyCable: return 3
+        case .appleWireless,.androidWireless,.harmonyWireless: return 2
+        case .androidBluetooth,.harmonyBluetooth: return 1
+        }
+    }
+    func canReplace(_ route:Self?)->Bool { priority >= (route?.priority ?? 0) }
+    var mobileRoute:String {
+        switch self {
+        case .appleCable,.androidCable,.harmonyCable: return "USB"
+        case .appleWireless,.androidWireless,.harmonyWireless: return "Wi‑Fi"
+        case .androidBluetooth,.harmonyBluetooth: return "蓝牙"
+        }
+    }
+}
 struct InputArbiter {
     enum Decision: Equatable { case skip, send, resetThenSend }
     private(set) var dragOwner:HostInputSource?

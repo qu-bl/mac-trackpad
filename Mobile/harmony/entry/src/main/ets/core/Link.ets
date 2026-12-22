@@ -1,9 +1,10 @@
 import { common } from '@kit.AbilityKit';
 import { usbManager } from '@kit.BasicServicesKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
-import { enrollment, parseTicket, sameBytes } from './Wire';
+import { enrollment, sameBytes } from './Wire';
 import { savedPair, savePair } from './Credential';
 import { WiFi } from './Discovery';
+import { Bluetooth, BluetoothAccess } from './Bluetooth';
 
 export class ConnectionEvent {
   type: string = 'connection';
@@ -20,14 +21,15 @@ export class Link {
   private event: (info: ConnectionEvent) => void;
   private notice: (message: string) => void;
   private pair: Uint8Array | null = null;
-  private ticket: Uint8Array | null = null;
-  private expires: number = 0;
   private current: number = 0;
   private active: boolean = false;
   private ready: boolean = false;
   private timer: number = -1;
   private nextUSB: number = 0;
   private nextWiFi: number = 0;
+  private nextBluetooth: number = 0;
+  private bluetooth: Bluetooth | null = null;
+  private bluetoothAccess: BluetoothAccess = new BluetoothAccess();
   private asked: boolean = false;
   private checking: boolean = false;
   private usb: usbManager.USBAccessoryHandle | null = null;
@@ -61,27 +63,10 @@ export class Link {
     const pair = this.pair ?? await savedPair();
     if (!this.active || this.current !== id) return;
     this.pair = pair;
+    this.nextBluetooth = Date.now() + 2200;
     this.ready = true;
     this.publish();
     this.timer = setInterval(() => this.tick(), 200);
-    this.tick();
-  }
-
-  enroll(raw: string): void {
-    const code = parseTicket(raw);
-    if (!code) {
-      this.notice('请扫描 Mac 端显示的触控板配对码。');
-      return;
-    }
-    if (this.route === 'usb') {
-      this.notice('已通过 USB 连接。');
-      return;
-    }
-    this.ticket = code;
-    this.expires = Date.now() + 120000;
-    this.closeWiFi();
-    this.nextWiFi = 0;
-    this.notice('正在查找同一网络里的 Mac…');
     this.tick();
   }
 
@@ -107,18 +92,16 @@ export class Link {
   private tick(): void {
     if (!this.active || !this.ready) return;
     const now = Date.now();
-    if (this.ticket && this.expires <= now) {
-      this.ticket = null;
-      this.closeWiFi();
-      this.notice('配对码已过期。请确认两台设备在同一网络后重新扫码。');
-    }
     if (this.writing && now - this.writingSince > 1700) this.failedWrite();
     if (this.route !== 'offline' && now - this.lastSend >= 370) {
       this.send(new Uint8Array([8, 0, 0, 0, 0, 0, 0, 0, 0]));
     }
     if (!this.checking && !this.usb && now >= this.nextUSB) this.scanUSB(this.current);
-    const value = this.ticket ?? this.pair;
-    if (value && !this.wifi && this.route !== 'usb' && now >= this.nextWiFi) this.scanWiFi(value);
+    if (!this.pair || this.route === 'usb') return;
+    // Keep discovering Wi-Fi while on BLE. Only an authenticated route can take
+    // over, and a pending USB handshake never interrupts a working connection.
+    if (!this.wifi && now >= this.nextWiFi) this.scanWiFi(this.pair);
+    if (!this.bluetooth && this.route === 'offline' && now >= this.nextBluetooth) this.scanBluetooth(this.pair);
   }
 
   private async scanUSB(id: number): Promise<void> {
@@ -155,10 +138,10 @@ export class Link {
         this.closeUSB();
         return;
       }
-      this.ticket = null;
-      this.closeWiFi();
       this.remember(pair);
       this.change('usb');
+      this.closeWiFi();
+      this.closeBluetooth();
       this.send(new Uint8Array([8, 0, 0, 0, 0, 0, 0, 0, 0]));
     } catch {
       if (handle && this.usb === handle) this.closeUSB();
@@ -170,11 +153,10 @@ export class Link {
   }
 
   private scanWiFi(value: Uint8Array): void {
-    const searching = new WiFi(this.ctx, value, this.ticket !== null, (permanent: Uint8Array) => {
+    const searching = new WiFi(this.ctx, value, () => {
       if (this.wifi !== searching || !this.active || this.route === 'usb') return;
-      this.ticket = null;
-      this.remember(permanent);
       this.change('wifi');
+      this.closeBluetooth();
       this.send(new Uint8Array([8, 0, 0, 0, 0, 0, 0, 0, 0]));
     }, () => {
       if (this.wifi !== searching) return;
@@ -182,6 +164,18 @@ export class Link {
     });
     this.wifi = searching;
     searching.start();
+  }
+
+  private scanBluetooth(value: Uint8Array): void {
+    const searching = new Bluetooth(this.bluetoothAccess, () => {
+      if (this.bluetooth !== searching || !this.active || this.route !== 'offline') return;
+      this.change('bluetooth');
+      this.send(new Uint8Array([8, 0, 0, 0, 0, 0, 0, 0, 0]));
+    }, () => {
+      if (this.bluetooth === searching) this.closeBluetooth();
+    });
+    this.bluetooth = searching;
+    searching.start(this.ctx, value);
   }
 
   private change(next: string): void {
@@ -216,6 +210,13 @@ export class Link {
           if (count !== 9) throw new Error('Incomplete USB frame');
         } else if (this.route === 'wifi' && this.wifi) {
           await this.wifi.write(frame);
+        } else if (this.route === 'bluetooth' && this.bluetooth) {
+          // Amortize GATT write acknowledgments without delaying the first frame.
+          const rest = this.backlog.splice(0, 7);
+          const frames = new Uint8Array((1 + rest.length) * 9);
+          frames.set(frame);
+          for (let i = 0; i < rest.length; i++) frames.set(rest[i], (i + 1) * 9);
+          await this.bluetooth.write(frames);
         } else {
           throw new Error('No route');
         }
@@ -230,7 +231,16 @@ export class Link {
 
   private failedWrite(): void {
     if (this.route === 'usb') this.closeUSB();
+    else if (this.route === 'bluetooth') this.closeBluetooth();
     else this.closeWiFi();
+  }
+
+  private closeBluetooth(): void {
+    const old = this.bluetooth;
+    this.bluetooth = null;
+    this.nextBluetooth = Date.now() + 2500;
+    if (this.route === 'bluetooth') this.change('offline');
+    old?.close();
   }
 
   private closeWiFi(): void {
@@ -245,7 +255,11 @@ export class Link {
     const old = this.usb;
     this.usb = null;
     this.nextUSB = Date.now() + 750;
-    if (this.route === 'usb') this.change('offline');
+    if (this.route === 'usb') {
+      this.nextWiFi = 0;
+      this.nextBluetooth = Date.now() + 2200;
+      this.change('offline');
+    }
     if (old) {
       try { usbManager.closeAccessory(old); } catch {}
     }
@@ -259,16 +273,17 @@ export class Link {
     clearInterval(this.timer);
     const cable = this.usb;
     const radio = this.wifi;
-    const releaseCable = this.route === 'usb';
-    const releaseRadio = this.route === 'wifi';
+    const bluetooth = this.bluetooth;
+    const route = this.route;
+    this.bluetooth = null;
     this.usb = null;
     this.wifi = null;
     this.change('offline');
-    this.finish(cable, radio, releaseCable, releaseRadio);
+    this.finish(cable, radio, bluetooth, route);
   }
 
   private async finish(cable: usbManager.USBAccessoryHandle | null, radio: WiFi | null,
-    sendUSB: boolean, sendRadio: boolean): Promise<void> {
+    bluetooth: Bluetooth | null, route: string): Promise<void> {
     const frame = new Uint8Array([7, 0, 0, 0, 0, 0, 0, 0, 0]);
     // Close the captured handles even if the OS freezes a pending write. The
     // host also releases all held buttons on loss of transport or heartbeat.
@@ -277,14 +292,16 @@ export class Link {
       if (closed) return;
       closed = true;
       radio?.close();
+      bluetooth?.close();
       if (cable) {
         try { usbManager.closeAccessory(cable); } catch {}
       }
     };
     const deadline = setTimeout(close, 180);
     try {
-      if (sendUSB && cable) await fs.write(cable.accessoryFd, frame.buffer);
-      if (sendRadio && radio) await radio.write(frame);
+      if (route === 'bluetooth' && bluetooth) await bluetooth.write(frame);
+      if (route === 'usb' && cable) await fs.write(cable.accessoryFd, frame.buffer);
+      if (route === 'wifi' && radio) await radio.write(frame);
     } catch {} finally {
       clearTimeout(deadline);
       close();

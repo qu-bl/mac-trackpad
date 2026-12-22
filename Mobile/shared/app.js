@@ -4,15 +4,14 @@
   const {lessons,frame}=PadGestures;
   const links={
     source:'https://github.com/qu-bl/mac-trackpad',
-    privacy:'https://github.com/qu-bl/mac-trackpad/blob/main/docs/privacy.md',
-    issues:'https://github.com/qu-bl/mac-trackpad/issues'
+    privacy:'https://github.com/qu-bl/mac-trackpad/blob/main/docs/privacy.md'
   };
   const bridge=root.PadNative;
   $('sourceAddress').textContent=links.source;
   const pages=['welcome','connection','lesson','support'];
   let screen='boot',active=false,device=null,deck=null,layoutKey='';
   let route={connected:false,paired:false,route:'offline'};
-  let step=0,launchDone=false,shown=false,replaying=false,accepting=false;
+  let step=0,launchDone=false,shown=false,accepting=false;
   let guideTimer=0,dwellTimer=0,copyTimer=0,toastTimer=0,signalTimer=0,dueTimer=0,due=0;
   let pairPhase=0,phaseDue=0,passed=false;
   let firstActivation=true,wasPortrait,blocking=false;
@@ -25,7 +24,7 @@
     visible:()=>screen==='support',isActive:()=>active
   });
   const send=(key,x=0,y=0)=>{
-    if(active&&route.connected)post({type:'send',key,x,y});
+    if(active&&canPractice())post({type:'send',key,x,y});
   };
   const keys=PadKeyboard.create({root:$('board'),hide:()=>toggleKeys(false,true),haptic,
     send:(key,x,y)=>{if(screen==='pad'&&shown){if(key==='keyboardDown')send('keyboardVisible',1,0);send(key,x,y)}}});
@@ -34,7 +33,7 @@
     send,haptic,keyboard:()=>toggleKeys(true),progress:passStep,
     size:()=>({...currentPad(),bounded:shown,corner:shown?deck.corner:0}),
     contacts:(count,points)=>{
-      if(active&&route.connected&&screen==='pad')post({type:'contacts',points});
+      if(active&&canPractice()&&screen==='pad')post({type:'contacts',points});
     }
   });
   function toast(message){
@@ -42,14 +41,8 @@
     clearTimeout(toastTimer);$('notice').textContent=message;$('notice').hidden=false;
     toastTimer=setTimeout(()=>{$('notice').hidden=true},2600);
   }
-  // A local lesson recognizes touches without claiming a Mac connection.
-  function localGuide(){return device?.platform==='harmony'}
-  function canPractice(){return route.connected||localGuide()}
-  function inputEnabled(){return active&&(route.connected||screen==='lesson'&&localGuide())&&$('cover').hidden&&(screen==='pad'||(screen==='lesson'&&step<lessons.length))}
-  function help(){
-    $('offlinePair').hidden=screen!=='pad'||route.connected||!localGuide();
-    $('help').hidden=!(screen==='welcome'||screen==='connection'||(screen==='pad'&&!route.connected));
-  }
+  function canPractice(){return route.connected&&route.paired}
+  function inputEnabled(){return active&&canPractice()&&$('cover').hidden&&(screen==='pad'||(screen==='lesson'&&step<lessons.length))}
   function clearInput(keepPractice=false){
     if(fingers.size)blocking=true;
     fingers.clear();keys.reset();gestures.reset(!keepPractice);
@@ -88,12 +81,10 @@
     if(next==='connection'){
       PadMotion.cable();pairPhase=0;phaseDue=performance.now()+2400;
       $('learn').classList.remove('ready');
-      if(localGuide())dwell('learn',650);
       pairProgress();
     }
     if(next==='lesson'){step=0;showLesson()}
     if(next==='support'){accepting=true;support.show()}
-    help()
   }
   function dwell(id,ms){
     accepting=false;$(id).classList.remove('ready');clearTimeout(dwellTimer);
@@ -105,21 +96,18 @@
     const linked=route.paired&&route.connected;
     if(!linked&&pairPhase>0){
       pairPhase=0;phaseDue=performance.now();
-      if(!localGuide()){accepting=false;$('learn').classList.remove('ready')}
+      clearTimeout(dwellTimer);accepting=false;$('learn').classList.remove('ready')
     }
     const now=performance.now();
     if(now>=phaseDue&&linked&&pairPhase<4){
       ++pairPhase;phaseDue=now+[0,2400,1500,1600,2000][pairPhase];
-      if(pairPhase===4&&!localGuide())dwell('learn',2000)
+      if(pairPhase===4)dwell('learn',2000)
     }
     const ready=pairPhase===4;
-    $('learn').classList.toggle('local',localGuide()&&!ready);
-    $('learn').textContent=localGuide()&&!ready?'先体验手势':'点击任意位置继续';
-    $('connectTitle').textContent=ready?(route.route==='usb'?'现在可以拔出数据线了':'已连接到 Mac'):localGuide()?'连接 Mac':'请先使用数据线连接到电脑';
+    $('connectTitle').textContent=ready?'现在可以拔出数据线了':'请先使用数据线连接到电脑';
     $('connectTitle').parentElement.classList.toggle('good',ready);
-    $('connectionState').textContent=ready?(route.route==='usb'?'可通过同一 Wi-Fi 继续使用，也可以保留有线连接。':'下次在同一 Wi-Fi 下会自动重连。'):
-      [(route.paired?'正在查找已登记的 Mac':localGuide()?'打开 Mac 配套端，用数据线连接或在同一 Wi-Fi 下扫码。':''),'正在连接电脑','已建立连接','已记住该设备'][pairPhase];
-    $('pair').hidden=linked;
+    $('connectionState').textContent=ready?'可通过 Wi‑Fi 或蓝牙继续使用，也可以保留有线连接。推荐有线：更稳定、响应更快。':
+      ['','正在连接电脑','已建立连接','已记住该设备'][pairPhase];
     if(linked&&!ready)guideTimer=setTimeout(pairProgress,Math.max(10,Math.ceil(phaseDue-now)))
   }
   function playHand(){
@@ -140,7 +128,7 @@
     if(finale){
       PadMotion.play('lesson');
       guideTimer=setTimeout(()=>{
-        if(!replaying && canOffer())showPage('support');else finish()
+        if(canOffer())showPage('support');else finish()
       },3040)
     }
   }
@@ -156,7 +144,7 @@
   }
   function finish(){
     if(!launchDone){launchDone=true;post({type:'completed'})}
-    due=0;clearTimeout(dueTimer);replaying=false;showPage('pad')
+    due=0;clearTimeout(dueTimer);showPage('pad')
   }
   function canOffer(){return support.available()}
   function cancelVisit(){due=0;clearTimeout(dueTimer)}
@@ -177,18 +165,17 @@
     }
   }
   function openSheet(title){
-    release();$('sheetTitle').textContent=title||'使用帮助';
-    $('aboutSupport').hidden=!title;
-    $('aboutPad').hidden=!!title;$('replay').hidden=!launchDone||!canPractice();
-    $('scanHelp').hidden=route.connected;$('cover').hidden=false;$('sheet').scrollTop=0;
+    release();$('sheetTitle').textContent=title;
+    $('aboutSupport').hidden=false;$('cover').hidden=false;$('sheet').scrollTop=0;
   }
   function closeSheet(){$('cover').hidden=true}
   function signal(type){
-    if(screen!=='pad'||shown||!$('offlinePair').hidden)return;
+    if(screen!=='pad'||shown)return;
     const paths={
       rotate:'<rect x="9" y="20" width="82" height="60" rx="10"/><path d="M34 69h32"/>',
       usb:'<path d="M39 28V10h22v18M31 29h38v27Q69 64 61 64H39Q31 64 31 56ZM50 64v25"/>',
       wifi:'<path d="M10 34q40-34 80 0M22 48q28-25 56 0M35 62q15-14 30 0"/><circle cx="50" cy="76" r="4"/>',
+      bluetooth:'<path d="M28 27L72 70 50 89V11L72 30 28 73"/>',
       offline:'<circle cx="50" cy="50" r="36"/><path d="M37 37l26 26m0-26L37 63"/>'
     };
     const e=$('indicator');e.hidden=false;e.classList.remove('show');
@@ -229,13 +216,10 @@
         }
         break;
       case 'connection':{
-        const changed=route.route!==event.route||route.connected!==event.connected||route.host!==event.host;
+        const changed=route.route!==event.route||route.connected!==event.connected||route.paired!==event.paired||route.host!==event.host;
         if(changed){release();if(!event.connected)blocking=false}
-        route=event;help();
-        if(changed&&screen==='pad'){
-          if(!route.connected&&localGuide())$('indicator').hidden=true;
-          else signal(route.connected?route.route:'offline')
-        }
+        route=event;
+        if(changed&&screen==='pad')signal(canPractice()?route.route:'offline');
         if(screen==='connection')pairProgress();
         if(screen==='lesson'&&step<lessons.length){
           $('directions').textContent=canPractice()?lessons[step].detail:'请重新连接 Mac 后继续。'
@@ -249,7 +233,6 @@
         if(!$('cover').hidden)closeSheet();
         else if(shown)toggleKeys(false,screen==='lesson');
         else if(screen==='support'){if(support.dismissible())finish()}
-        else if(screen==='lesson'&&replaying)finish();
         else if(screen==='connection')showPage('welcome');
         else return false;
         return true
@@ -290,7 +273,7 @@
   root.addEventListener('resize',resize);
   root.addEventListener('pagehide',()=>setActive(false));
   root.addEventListener('pageshow',()=>{if(!firstActivation&&bridge)post({type:'ready'});firstActivation=false});
-  function next(){if(!accepting)return;if(screen==='welcome')showPage('connection');else if(screen==='connection'&&(localGuide()||route.connected&&pairPhase===4))showPage('lesson');else if(screen==='support'&&support.dismissible())finish()}
+  function next(){if(!accepting)return;if(screen==='welcome')showPage('connection');else if(screen==='connection'&&canPractice()&&pairPhase===4)showPage('lesson');else if(screen==='support'&&support.dismissible())finish()}
   document.addEventListener('click',e=>{
     if(!active)return;
     const btn=e.target.closest('button');
@@ -304,19 +287,16 @@
     switch(btn.id){
       case 'begin':case 'learn':case 'continue':next();break;
       case 'copy':
-        post({type:'copy',text:'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.94-88.zip'});clearTimeout(copyTimer);
-        $('copyTitle').textContent='已复制，请在 Mac 上打开';
+        post({type:'copy',text:'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip'});clearTimeout(copyTimer);
+        $('copyTitle').textContent='已复制，在 Mac 上打开即可下载';
         copyTimer=setTimeout(()=>$('copyTitle').textContent='复制 Mac 端下载链接',2600);break;
-      case 'help':openSheet(false);break;
       case 'why':if(screen==='support'&&$('cover').hidden)openSheet(btn.textContent);break;
       case 'done':closeSheet();break;
-      case 'pair':case 'offlinePair':case 'scanHelp':closeSheet();post({type:'pair'});break;
       default:if(screen==='support'&&$('cover').hidden)support.tap(btn.id);break;
-      case 'replay':closeSheet();cancelVisit();replaying=true;showPage('lesson');break
     }
   });
   setInterval(()=>{
-    if(active&&route.connected){
+    if(active&&canPractice()){
       send('heartbeat');
       if(screen==='pad'&&shown)send('keyboardVisible',1,keys.held()?0:1)
     }
@@ -327,6 +307,6 @@
     // A static file can present the introduction, but cannot pair, send input or open external apps.
     receive({type:'device',platform:'web',insets:{},fold:'none',completed:false});
     receive({type:'active',active:true});
-    $('pair').disabled=true;$('copy').disabled=true;
+    $('copy').disabled=true;
   }
 })(window);

@@ -9,11 +9,8 @@ import ssl
 import struct
 import subprocess
 import sys
-import time
 
 OFFLINE = bytes(9)
-ENROLLED = b'\xf0' + bytes(8)  # helper -> Mac app only. Never accepted from a client.
-TICKET_LIFETIME = 120
 
 
 def exact(conn, n):
@@ -62,30 +59,16 @@ def records(pem):
 
 
 class Authorization:
-    def __init__(self, keys):
-        if len(keys) not in (32,64):
-            raise ValueError('Invalid credentials')
-        self.token = keys[:32]
-        self.ticket = keys[32:]
-        self.deadline = time.monotonic() + TICKET_LIFETIME
-
-    def expired(self):
-        return bool(self.ticket) and time.monotonic() >= self.deadline
+    def __init__(self, token):
+        if len(token) != 32:
+            raise ValueError('Expected a single USB-provisioned credential')
+        self.token = token
 
     def session(self, tls, sink):
-        """Single active network controller. An enrollment ticket is never a reconnect token."""
-        presented = exact(tls, 32)
-        if self.ticket:
-            if self.expired() or not hmac.compare_digest(presented, self.ticket):
-                return
-            # Consume before writing. If that write fails, allow only the durable key to reconnect.
-            self.ticket = b''
-            tls.sendall(b'EN' + self.token)
-            sink(ENROLLED)
-        elif hmac.compare_digest(presented, self.token):
-            tls.sendall(b'OK')
-        else:
+        """A TLS connection can prove possession of the USB key, never enroll a client."""
+        if not hmac.compare_digest(exact(tls, 32), self.token):
             return
+        tls.sendall(b'OK')
         try:
             while True:
                 frame = exact(tls, 9)
@@ -110,7 +93,7 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     if len(sys.argv) != 2:
         return 2
-    auth = Authorization(sys.stdin.buffer.read(65))
+    auth = Authorization(sys.stdin.buffer.read(33))
     tls, fields = context(sys.argv[1])
     with socket.socket(socket.AF_INET6,socket.SOCK_STREAM) as srv:
         srv.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
@@ -123,7 +106,7 @@ def main():
                                       str(srv.getsockname()[1]), *fields],
                                      stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         try:
-            while not auth.expired() and os.getppid() != 1:
+            while os.getppid() != 1:
                 if advertise.poll() is not None:
                     return 4
                 try:

@@ -43,24 +43,17 @@ for (let i=0;i<350;i++) {
 }
 for (const invalid of [null,[{x:0,y:Infinity}],[{x:-1,y:0}],new Array(6).fill({x:0,y:0}),[{}]])
   assert.equal(wire.contacts(invalid),null);
-const ticket='BP1:'+'ca'.repeat(32)+':'+'76'.repeat(32);
-assert.equal(Buffer.from(wire.parseTicket(ticket)).toString('hex'),'ca'.repeat(32)+'76'.repeat(32));
-for(const invalid of [null,'',ticket+' ',ticket.toUpperCase(),ticket.slice(1),'https://'+ticket])
-  assert.equal(wire.parseTicket(invalid),null);
 assert.equal(wire.enrollment(Buffer.alloc(68)),null);
 const valid=Buffer.concat([Buffer.from('PAD2'),Buffer.alloc(64,38)]);
 assert.equal(wire.enrollment(valid).length,64);
-for(let n=1;n<34;n++) {
-  const ack=new wire.Response();
-  const packet=Buffer.concat([Buffer.from('EN'),Buffer.alloc(32,18)]);
-  assert.equal(ack.accept(packet.subarray(0,n),true),0);
-  assert.equal(ack.accept(packet.subarray(n),true),2);
-  assert.equal(Buffer.from(ack.token()).equals(packet.subarray(2)),true);
-}
-assert.equal(new wire.Response().accept(Buffer.from('OK'),false),1);
-assert.equal(new wire.Response().accept(Buffer.from('EN'),false),-1);
-assert.equal(new wire.Response().accept(Buffer.from('OK '),false),-1);
-assert.equal(new wire.Response().accept(Buffer.alloc(34),true),-1);
+const ack=new wire.Response();
+assert.equal(ack.accept(Buffer.from('O')),0);
+assert.equal(ack.accept(Buffer.from('K')),1);
+assert.equal(ack.accept(Buffer.from('OK')),-1);
+assert.equal(new wire.Response().accept(Buffer.from('OK')),1);
+assert.equal(new wire.Response().accept(Buffer.from('EN')),-1);
+assert.equal(new wire.Response().accept(Buffer.from('OK ')),-1);
+assert.equal(new wire.Response().accept(Buffer.alloc(34)),-1);
 assert.equal(posture(false,1),'none');
 assert.equal(posture(true,2),'closed');
 for(const status of [1,3,11,12,13,21,22,23]) {
@@ -108,7 +101,7 @@ assert.deepEqual(split('flat',[box(0,0,0,0)],2400,1800,1,box(0,0,2400,1800),2),b
 assert.equal(split('closed',[box(456,0,0,1800)],912,1800,0,box(0,0,912,1800),2),null);
 assert.equal(layout({width:432,height:915,fold:'closed',tablet:true}).mode,'phone');
 assert.equal(layout({width:1024,height:768,fold:'none',tablet:true}).mode,'tablet');
-console.log('PASS 960 open/half fold layouts, cover, rotation, tablet, wire tags, 350 touch frames, 33 split replies');
+console.log('PASS 960 open/half fold layouts, cover, rotation, tablet, wire tags, 350 touch frames, split TLS acknowledgment');
 const ui=source('pages/Index'), lan=source('core/Discovery');
 assert.ok(ui.includes("methodList: ['post']"));
 assert.ok(ui.includes('blockNetwork(true)')&&ui.includes('fileAccess(false)'));

@@ -1,6 +1,10 @@
 package io.bolin.trackpadusb;
 
+import android.Manifest;
 import android.app.Activity;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
+import android.content.pm.PackageManager;
 import android.app.PendingIntent;
 import android.content.*;
 import android.hardware.usb.*;
@@ -34,10 +38,12 @@ final class Connections implements Transport.Observer {
     private boolean running, destroyed, asked, resolving;
     private Transport.Usb usb;
     private Transport.Wifi wifi;
+    private BluetoothTransport bluetooth;
     private volatile Transport current;
-    private byte[] ticket;
-    private long expires, nextWifi, nextUsb, discoveryBegan, usbBegan, wifiBegan;
-    private int cursor;
+    private long nextWifi, nextUsb, nextBle, discoveryBegan, usbBegan, wifiBegan;
+    private int cursor, bluetoothCursor;
+    private static final String ASKED_NEARBY = "asked_nearby_devices";
+    private static final int NEARBY_PERMISSION = 132;
 
     private static final class Peer {
         final String service;
@@ -73,19 +79,20 @@ final class Connections implements Transport.Observer {
 
     void publish() {
         Transport t = current;
-        String route = t == null || !t.ready ? "offline" : t == usb ? "usb" : "wifi";
+        String route = t == null || !t.ready ? "offline" : t == usb ? "usb" : t == wifi ? "wifi" : "bluetooth";
         // The Bonjour service instance is supplied by the network. Never display it as trusted identity.
         listener.changed(route, !known.isEmpty(), known.isEmpty() ? "" : "Mac");
     }
     void resume() {
         running = true;
+        nextBle = Math.max(nextBle, now() + 1800);
         ui.removeCallbacks(tick);
         tick.run();
     }
     void pause() {
         running = false;
         ui.removeCallbacks(tick);
-        stopDiscovery(); closeWifi(); closeUsb();
+        stopDiscovery(); closeBluetooth(); closeWifi(); closeUsb();
         publish();
     }
     void destroy() {
@@ -93,25 +100,10 @@ final class Connections implements Transport.Observer {
         destroyed = true;
         activity.unregisterReceiver(receiver);
         vault.shutdown();
-        ticket = null;
     }
     void send(byte[] frame) {
         Transport t = current;
         if (t != null) t.send(frame);
-    }
-
-    void pair(byte[] enrollment) {
-        if (!Wire.validPair(enrollment)) {
-            listener.notice("二维码无效，请扫描 Mac 配套端的配对码。"); return;
-        }
-        if (usb != null && usb.ready) { listener.notice("已经通过数据线连接。"); return; }
-        ticket = enrollment;
-        expires = now() + 120000;
-        closeWifi(); stopDiscovery();
-        nextWifi = 0;
-        publish();
-        listener.notice("已识别配对码，正在查找 Mac…");
-        if (running) startDiscovery();
     }
 
     private static long now() { return TimeUnit.NANOSECONDS.toMillis(System.nanoTime()); }
@@ -119,18 +111,14 @@ final class Connections implements Transport.Observer {
         @Override public void run() {
             if (!running) return;
             long ts = now();
-            if (ticket != null && ts >= expires) {
-                ticket = null; closeWifi(); publish();
-                listener.notice("配对码已过期，请在 Mac 上重新打开配对码。");
-            }
             if (usb != null && !usb.ready && ts - usbBegan > 6500) closeUsb();
             if (wifi != null && !wifi.ready && ts - wifiBegan > 7000) closeWifi();
             Transport t = current;
             if (t != null && t.ready && ts - t.lastWrite > 3000) t.abort();
             if (usb == null && ts >= nextUsb) scanUsb();
-            if (wifi == null && now() - discoveryBegan > 18000 && discovery != null && current == null)
+            if (wifi == null && now() - discoveryBegan > 18000 && discovery != null && (current == null || current == bluetooth))
                 stopDiscovery();
-            startDiscovery(); tryWifi();
+            startDiscovery(); tryWifi(); tryBluetooth();
             ui.postDelayed(this, 500);
         }
     };
@@ -174,7 +162,7 @@ final class Connections implements Transport.Observer {
     }
 
     private void startDiscovery() {
-        if (!running || nsd == null || discovery != null || (ticket == null && known.isEmpty())) return;
+        if (!running || nsd == null || discovery != null || known.isEmpty()) return;
         discoveryBegan = now();
         Discovery d = new Discovery();
         discovery = d;
@@ -244,18 +232,42 @@ final class Connections implements Transport.Observer {
     }
 
     private void tryWifi() {
-        if (!running || current != null || wifi != null || peers.isEmpty() || now() < nextWifi
-                || (ticket == null && known.isEmpty())) return;
+        if (!running || (current != null && current != bluetooth) || wifi != null
+                || peers.isEmpty() || now() < nextWifi || known.isEmpty()) return;
         List<Peer> choices = new ArrayList<>(peers.values());
-        for (int i = 0; i < choices.size(); i++) {
-            cursor %= choices.size();
-            Peer p = choices.get(cursor++);
-            if (ticket != null && !p.full) continue;
-            wifiBegan = now();
-            wifi = new Transport.Wifi(this, p.full, p.service, p.endpoint, known, ticket);
-            wifi.start();
-            return;
-        }
+        cursor %= choices.size();
+        Peer p = choices.get(cursor++);
+        wifiBegan = now();
+        wifi = new Transport.Wifi(this, p.full, p.service, p.endpoint, known);
+        wifi.start();
+    }
+
+    private void tryBluetooth() {
+        // Older Android versions require location for BLE discovery. Use USB and Wi-Fi there.
+        if (Build.VERSION.SDK_INT < 31 || !running || known.isEmpty() || current != null
+                || usb != null || bluetooth != null || now() < nextBle || !activity.hasWindowFocus()) return;
+        nextBle = now() + 2000;
+        if (!activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)) return;
+        try {
+            if (activity.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED ||
+                    activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                SharedPreferences prefs = activity.getPreferences(Context.MODE_PRIVATE);
+                if (!prefs.getBoolean(ASKED_NEARBY, false)) {
+                    prefs.edit().putBoolean(ASKED_NEARBY, true).apply();
+                    activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,
+                            Manifest.permission.BLUETOOTH_CONNECT}, NEARBY_PERMISSION);
+                }
+                return;
+            }
+            BluetoothManager manager = activity.getSystemService(BluetoothManager.class);
+            BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
+            if (adapter == null || !adapter.isEnabled()) return;
+            // Keep scan starts below Android's rolling scan throttle, including rapid route changes.
+            nextBle = now() + 7000;
+            bluetooth = new BluetoothTransport(this, activity.getApplicationContext(),
+                    adapter, known, bluetoothCursor++);
+            bluetooth.start();
+        } catch (RuntimeException unavailable) { closeBluetooth(); }
     }
 
     private void stop(Transport t) {
@@ -264,15 +276,22 @@ final class Connections implements Transport.Observer {
         t.finish();
         ui.postDelayed(t::abort, 500);
     }
-    private void closeUsb() { stop(usb); usb = null; }
+    private void closeUsb() {
+        if (usb != null) nextBle = Math.max(nextBle, now() + 1800);
+        stop(usb); usb = null;
+    }
+    private void closeBluetooth() { stop(bluetooth); bluetooth = null; }
     private void closeWifi() { stop(wifi); wifi = null; }
 
     @Override public void up(Transport t, byte[] enrollment) {
         ui.post(() -> {
-            if (!running || (t != usb && t != wifi)) { stop(t); return; }
-            if (t == usb) closeWifi();
-            if (enrollment != null) {
-                ticket = null;
+            if (!running || !t.ready || (t != usb && t != wifi && t != bluetooth)) {
+                stop(t); return;
+            }
+            // Only a live Android Open Accessory can introduce or replace credentials.
+            if (t == usb) {
+                if (!Wire.validPair(enrollment)) { closeUsb(); return; }
+                closeWifi(); closeBluetooth();
                 byte[] pin = Arrays.copyOf(enrollment, 32);
                 known.removeIf(p -> Arrays.equals(pin, Arrays.copyOf(p, 32)));
                 known.add(0, enrollment);
@@ -282,6 +301,10 @@ final class Connections implements Transport.Observer {
                         if (!destroyed) listener.notice("此设备暂时无法保存配对，请稍后重新连接。");
                     });
                 });
+            } else if (enrollment != null || known.isEmpty()) {
+                stop(t); return;
+            } else if (t == wifi) {
+                closeBluetooth();
             }
             current = t;
             publish();
@@ -291,9 +314,10 @@ final class Connections implements Transport.Observer {
     }
     @Override public void down(Transport t) {
         ui.post(() -> {
-            if (t != usb && t != wifi) return;
+            if (t != usb && t != wifi && t != bluetooth) return;
             if (current == t) current = null;
-            if (usb == t) { usb = null; nextUsb = now() + 500; }
+            if (usb == t) { closeUsb(); nextUsb = now() + 500; }
+            if (bluetooth == t) { bluetooth = null; nextBle = Math.max(nextBle, now() + 650); }
             if (wifi == t) { wifi = null; nextWifi = now() + 650; }
             publish(); tryWifi();
         });

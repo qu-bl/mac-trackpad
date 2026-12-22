@@ -278,7 +278,7 @@
                 ENABLE_HARDENED_RUNTIME = YES;
                 SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) PAD_MULTIPLATFORM";
                 DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-                EXCLUDED_SOURCE_FILE_NAMES = "MacTestTrackpad.icon mobile.cnf MobileFrames.swift MobilePairing.swift android_wifi.py AndroidHostUSB.swift AndroidWiFiHost.swift AppleMagicKeyboard-MXCK3.png AppleMagicTrackpad-MXK93.png";
+                EXCLUDED_SOURCE_FILE_NAMES = "MacTestTrackpad.icon";
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "TouchMac-Local-Info.plist";

@@ -3,7 +3,6 @@ package io.bolin.trackpadusb;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
-import java.util.regex.Pattern;
 
 /** Wire.swift uses 9-byte frames. A local UI may never send registration frames. */
 final class Wire {
@@ -41,17 +40,6 @@ final class Wire {
             word |= Math.round(63 * value) << (3 + 6 * i);
         }
         return ByteBuffer.allocate(9).order(ByteOrder.LITTLE_ENDIAN).put((byte)23).putLong(word).array();
-    }
-
-    private static final Pattern TICKET = Pattern.compile("BP1:[0-9a-f]{64}:[0-9a-f]{64}");
-    static byte[] ticket(String text) {
-        if (text == null || !TICKET.matcher(text).matches()) return null;
-        byte[] pair = new byte[64];
-        for (int i = 0; i < 64; ++i) {
-            int j = 4 + 2 * i + (i >= 32 ? 1 : 0);
-            pair[i] = (byte) Integer.parseInt(text.substring(j, j + 2), 16);
-        }
-        return validPair(pair) ? pair : null;
     }
 
     static boolean validPair(byte[] pair) {

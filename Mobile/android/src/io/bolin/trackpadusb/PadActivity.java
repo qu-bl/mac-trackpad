@@ -1,10 +1,8 @@
 package io.bolin.trackpadusb;
 
-import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.*;
-import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -15,13 +13,11 @@ import org.json.*;
 
 public final class PadActivity extends Activity implements Connections.Listener {
     private static final String INTRO = "didFinishPhoneOnboarding_v1";
-    private static final int CAMERA = 131;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private WebView web;
     private LayoutProbe layout;
     private Connections links;
-    private ScanDialog scanner;
-    private boolean resumed, ready, scanRequested;
+    private boolean resumed, ready;
     private volatile boolean canSend;
     private String lastDevice = "";
 
@@ -100,11 +96,9 @@ public final class PadActivity extends Activity implements Connections.Listener 
         layout.observe(); device();
         links.resume(); links.publish();
         active(true);
-        if (scanRequested) showScan();
     }
     @Override protected void onPause() {
         resumed = false;
-        if (scanner != null) scanner.dismiss();
         active(false);
         links.pause();
         layout.detach();
@@ -124,7 +118,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
         super.onWindowFocusChanged(focus);
         if (web == null || links == null) return;
         if (focus) { fitWindow(); device(); }
-        canSend = resumed && focus && scanner == null;
+        canSend = resumed && focus;
         if (!focus && resumed) {
             links.send(Wire.CLEAR); links.send(Wire.HIDE); links.send(Wire.RELEASE);
         }
@@ -134,7 +128,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
         fitWindow(); web.post(this::device);
     }
     private void active(boolean isActive) {
-        canSend = isActive && hasWindowFocus() && scanner == null;
+        canSend = isActive && hasWindowFocus();
         event(obj("type","active","active",isActive));
     }
 
@@ -191,35 +185,9 @@ public final class PadActivity extends Activity implements Connections.Listener 
         catch (ActivityNotFoundException | SecurityException missing) { notice("没有找到可打开链接的浏览器。"); }
     }
     private void copy(String text) {
-        if (!resumed || !"https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.94-88.zip".equals(text)) return;
+        if (!resumed || !"https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip".equals(text)) return;
         getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("极简触控板", text));
     }
-    private void requestScan() {
-        if (!resumed || scanner != null) return;
-        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) showScan();
-        else requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA);
-    }
-    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
-        super.onRequestPermissionsResult(code, permissions, results);
-        if (code != CAMERA) return;
-        if (results.length == 1 && results[0] == PackageManager.PERMISSION_GRANTED) {
-            if (resumed) showScan(); else scanRequested = true;
-        } else notice("扫码需要相机权限，也可使用数据线连接。");
-    }
-    private void showScan() {
-        scanRequested = false;
-        if (scanner != null || !resumed) return;
-        scanner = new ScanDialog(this);
-        scanner.setOnDismissListener(dialog -> {
-            scanner = null;
-            canSend = resumed && hasWindowFocus();
-            if (resumed) fitWindow();
-        });
-        canSend = false;
-        scanner.show();
-    }
-    void scanned(byte[] key) { if (resumed) links.pair(key); }
-
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() { dispatchBack(); }
     private void dispatchBack() {
@@ -253,7 +221,6 @@ public final class PadActivity extends Activity implements Connections.Listener 
                     if ("ready".equals(type)) { startPage(); return; }
                     if (!ready || !resumed) return;
                     switch (type) {
-                        case "pair": requestScan(); break;
                         case "copy": copy(msg.optString("text")); break;
                         case "link": link(msg.optString("url")); break;
                         case "haptic": web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); break;

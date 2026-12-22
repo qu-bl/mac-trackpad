@@ -1,6 +1,6 @@
 """Exercise the real TLS framing with local file descriptors and disposable credentials."""
 from pathlib import Path
-import base64, hashlib, os, socket, ssl, struct, subprocess, sys, tempfile, threading, time
+import base64, hashlib, os, socket, ssl, struct, subprocess, sys, tempfile, threading
 root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'Sources'))
 import android_wifi as wifi
@@ -54,23 +54,23 @@ with tempfile.TemporaryDirectory() as d:
     client=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     client.load_verify_locations(str(cert))
     client.minimum_version=ssl.TLSVersion.TLSv1_2
-    token,ticket=os.urandom(32),os.urandom(32)
-    auth=wifi.Authorization(token+ticket)
+    token=os.urandom(32)
+    for invalid in [b'', token[:31], token+b'?', token+os.urandom(32)]:
+        try:
+            wifi.Authorization(invalid)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('Invalid credential size accepted')
+    auth=wifi.Authorization(token)
     def run(*args):check_session(server,client,pin,auth,*args)
-    # Until the ticket exchange succeeds, even the long-term token is not accepted.
     run(os.urandom(32))
-    run(token)
-    run(ticket,b'EN'+token,frame(8),[wifi.ENROLLED,frame(8),wifi.OFFLINE])
-    run(ticket)
+    run(token,b'OK',frame(8),[frame(8),wifi.OFFLINE])
     run(os.urandom(32))
     messages=[frame(i) for i in range(1,21) if i!=9]+[frame(22,1,0),frame(21,49,2),frame(24,55),frame(24,13),frame(25,13),frame(25,55),frame(22),bytes([23,1,2])+bytes(6)]
     run(token,b'OK',b''.join(messages),messages+[wifi.OFFLINE])
     for bad in [frame(9),frame(26),frame(240),frame(0),frame(1,float('nan')),frame(1,float('inf')),frame(1,-4097),frame(24,34,1),frame(22,0,1),bytes([23,7])+bytes(7),frame(1)[:4]]:
         run(token,b'OK',bad,[wifi.OFFLINE])
-    auth=wifi.Authorization(token+ticket)
-    auth.deadline=time.monotonic()-1
-    run(ticket)
-    auth=wifi.Authorization(token)
     client.maximum_version=ssl.TLSVersion.TLSv1_2
     run(token,b'OK',frame(8),[frame(8),wifi.OFFLINE])
-    print('PASS: Bonjour cert, TLS 1.2 and default, QR one-use + expiry, wrong token, fragmented and combined events, invalid packets, disconnect')
+    print('PASS: Bonjour cert, TLS 1.2 and default, USB-only credentials, reconnect, unknown token, fragmented and combined events, invalid packets, disconnect')

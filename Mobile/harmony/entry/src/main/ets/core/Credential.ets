@@ -1,10 +1,11 @@
 import { asset } from '@kit.AssetStoreKit';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { util } from '@kit.ArkTS';
-import { sameBytes } from './Wire';
+import { sameBytes, validPair } from './Wire';
 
+// Older credentials have no record of how trust was established. Do not import them.
 function key(): Uint8Array {
-  return new util.TextEncoder().encodeInto('mac-trackpad/pair/v1');
+  return new util.TextEncoder().encodeInto('mac-trackpad/usb/v2');
 }
 
 export async function savedPair(): Promise<Uint8Array | null> {
@@ -15,14 +16,14 @@ export async function savedPair(): Promise<Uint8Array | null> {
     const list = await asset.query(query);
     if (list.length !== 1) return null;
     const secret = list[0].get(asset.Tag.SECRET) as Uint8Array;
-    return secret && secret.length === 64 ? secret : null;
+    return secret && validPair(secret) ? secret : null;
   } catch {
     return null;
   }
 }
 
 export async function savePair(value: Uint8Array): Promise<void> {
-  if (value.length !== 64) throw new Error('Invalid enrollment');
+  if (!validPair(value)) throw new Error('Invalid enrollment');
   const attrs: asset.AssetMap = new Map();
   attrs.set(asset.Tag.ALIAS, key());
   attrs.set(asset.Tag.SECRET, value);

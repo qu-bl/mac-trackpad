@@ -1430,72 +1430,6 @@ private struct SupportConfetti:View {
     }
 }
 
-private struct PadPrivacy:View {
-    var body:some View {
-        List {
-            Section("触摸与输入") {
-                Text("使用时，触点位置、手势、按键及组合键会发送到当前连接的 Mac，交给前台应用处理。请只连接你信任的电脑。极简触控板不会将这些内容上传给开发者，也不会保存打字记录。")
-            }
-            Section("设备和权限") {
-                Text("首次通过 USB 登记。为找回已登记的电脑，App 会按需使用本地网络和蓝牙。配对凭据保存在本机钥匙串中，不经 iCloud 同步。你可在系统设置中关闭无线权限，并在 Mac 配套端移除登记。")
-            }
-            Section("购买与本机记录") {
-                Text("Apple 处理支付与恢复。App 通过 StoreKit 核验购买状态，并在本机保存引导进度、提醒间隔、待确认购买的发起时间及上次已致谢的交易编号。App 不接收银行卡信息，不含广告或跨应用追踪。")
-            }
-            Section("外部链接与反馈") {
-                Text("仅在你点击复制时写入下载链接，不读取剪贴板。访问 GitHub 时适用其隐私政策。公开反馈请勿附上设备标识、凭据、输入内容或购买收据。")
-                Link("查看完整隐私政策",destination:URL(string:"https://github.com/qu-bl/mac-trackpad/blob/main/docs/privacy.md")!)
-                Link("联系开发者 · GitHub Issues",destination:PadHelp.issues)
-            }
-        }
-        .navigationTitle("隐私政策")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-private struct PadHelp:View {
-    static let issues=URL(string:"https://github.com/qu-bl/mac-trackpad/issues")!
-    @Environment(\.dismiss) private var dismiss
-    @ObservedObject var access:PadAccess
-    @State private var showingPurchase=false
-    var body:some View {
-        NavigationStack {
-            List {
-                Section("首次连接") {
-                    Text("在 Mac 上打开配套端，允许“辅助功能”。解锁这台设备，用数据线连接并按系统提示信任电脑。在 Mac 菜单栏打开极简触控板，核对设备后点“登记”。")
-                    Text("登记后可以保留有线连接，或开启本地网络和蓝牙使用无线连接。无法连接时，请先检查数据线能否传输数据，并确认 Mac 配套端正在运行。")
-                }
-                Section("键盘") {
-                    Text("五指按住约半秒可展开键盘。轻点键盘右上角的箭头即可收回。")
-                }
-                if access.isStore {
-                    Section("支持开发") {
-                        if access.state == .unlocked,access.animationPending {
-                            Button("购买已确认，查看感谢"){showingPurchase=true}
-                        } else if access.state == .unlocked {Text("已买断，感谢支持")}
-                        else {
-                            Button("买断与恢复购买"){showingPurchase=true}
-                        }
-                    }
-                }
-                Section {
-                    NavigationLink("隐私政策"){PadPrivacy()}
-                    Link("问题反馈 · GitHub Issues",destination:Self.issues)
-                } footer:{Text("反馈内容公开可见，请勿提交设备标识、凭据或收据。")}
-            }
-            .navigationTitle("使用帮助")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {ToolbarItem(placement:.confirmationAction){Button("完成"){dismiss()}}}
-        }
-        .fullScreenCover(isPresented:$showingPurchase,onDismiss:{access.dismissSupport()}) {
-            Introduction(stage:.support,state:"",paired:false,rememberedHostID:nil,connected:false,
-                send:{_,_,_ in},advance:{showingPurchase=false},access:access,isPreview:false)
-                .background(Color.black.ignoresSafeArea())
-                .preferredColorScheme(.dark)
-        }
-    }
-}
-
 struct Introduction:View {
     let stage:GuidePage
     let state:String
@@ -1566,6 +1500,17 @@ struct Introduction:View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("源代码已公开，前往 GitHub 源码仓库"))
         }
+    }
+    private var welcomePrivacy:some View {
+        Link(destination:URL(string:"https://github.com/qu-bl/mac-trackpad/blob/main/docs/privacy.md")!) {
+            HStack(spacing:6) {
+                Text("隐私政策").font(.headline.weight(.semibold))
+                Image(systemName:"arrow.up.right").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+            }
+            .foregroundStyle(sourceBlue)
+            .frame(minHeight:44)
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
     private func macDownloadButton(url:URL)->some View {
         let copied=copyReceipt != nil
@@ -1837,7 +1782,16 @@ struct Introduction:View {
                     .lineLimit(1).minimumScaleFactor(0.55)
                     .allowsHitTesting(false)
                 VStack(spacing:compact ? 9:12) {
-                    welcomeSource(compact:compact)
+                    ViewThatFits(in:.horizontal) {
+                        HStack(spacing:19) {
+                            welcomeSource(compact:compact)
+                            welcomePrivacy
+                        }.fixedSize(horizontal:true,vertical:false)
+                        VStack(spacing:0) {
+                            welcomeSource(compact:compact)
+                            welcomePrivacy
+                        }
+                    }
                     if let download=configuredURL("TouchPadMacDownloadURL") {
                         macDownloadButton(url:download)
                     }
@@ -2224,11 +2178,6 @@ private struct PhoneInputDeck:View {
     @State private var phoneVisit=PhoneSupportVisit()
     private var isPhone:Bool {UIDevice.current.userInterfaceIdiom == .phone}
     @State private var showingReminder=false
-    @State private var showingHelp=false
-    private var offersHelp:Bool {
-        !previewOnboarding && !previewKeyboardLesson &&
-            (finished ? !model.allowed : (visiblePage == .welcome || visiblePage == .connection))
-    }
     private var finished:Bool{
         GuideCompletion.finished(persisted:savedCompletion,preview:previewOnboarding,
                                  completedThisLaunch:completedThisLaunch) && !showingReminder
@@ -2255,7 +2204,7 @@ private struct PhoneInputDeck:View {
                 while !Task.isCancelled,phase == .active,finished,
                       access.canOfferSupport,!access.busy,!access.thankingBuyer {
                     // Never take a drag, key-up or the closing tap of a sheet.
-                    let idle = !showingHelp && !model.hasActiveContacts && heldKeyboard.ordered.isEmpty
+                    let idle = !model.hasActiveContacts && heldKeyboard.ordered.isEmpty
                     if phoneVisit.consume(at:.now,state:access.state,available:access.canOfferSupport,idle:idle) {
                         indicatorTask?.cancel()
                         indicator=nil
@@ -2271,7 +2220,7 @@ private struct PhoneInputDeck:View {
             return
         }
         if eligible,checked,phase == .active,!Task.isCancelled,finished,!access.busy,!access.thankingBuyer,
-           !showingHelp,access.canOfferSupport,
+           access.canOfferSupport,
            Date().timeIntervalSince(now)<0.35,
            SupportReminders.shouldOffer(state:access.state,completed:savedCompletion,
                                         idle:!keyboardShown && contacts==model.contactSequence,now:now) {
@@ -2474,7 +2423,7 @@ private struct PhoneInputDeck:View {
             GeometryReader { geo in
                 ZStack {
                     PhoneInputDeck(safe:geo.safeAreaInsets,
-                        ready:finished && !showingHelp && !previewKeyboardLesson && model.allowed && phase == .active,
+                        ready:finished && !previewKeyboardLesson && model.allowed && phase == .active,
                         shown:finished && keyboardShown,held:Set(heldKeyboard.ordered),
                         model:model,edge:keyEdge,toggle:toggleKeyboard,release:releaseKeyboardKeys)
                     if !finished {
@@ -2495,16 +2444,6 @@ private struct PhoneInputDeck:View {
                     present(.orientation)
                 }
             }
-            .overlay(alignment:.topTrailing) {
-                if offersHelp {
-                    Button {showingHelp=true} label:{
-                        Image(systemName:"info.circle").font(.system(size:19))
-                            .foregroundStyle(.white.opacity(0.65))
-                            .frame(width:44,height:44).contentShape(Rectangle())
-                    }.accessibilityLabel("使用帮助与隐私政策").padding(.trailing,8)
-                }
-            }
-            .sheet(isPresented:$showingHelp) {PadHelp(access:access).preferredColorScheme(.dark)}
             .statusBarHidden(true).preferredColorScheme(.dark)
             .onAppear{
                 previousRoute=route;model.start();syncScreen()
@@ -2517,7 +2456,7 @@ private struct PhoneInputDeck:View {
             .task { if !previewOnboarding {await access.runStore()} }
             .task(id:phase) {await checkOnOpen()}
             .onChange(of:access.closeAfterUnlock) {_,close in
-                if close,!showingHelp,!previewOnboarding,visiblePage == .support,!finished {
+                if close,!previewOnboarding,visiblePage == .support,!finished {
                     finishGuide()
                 }
             }

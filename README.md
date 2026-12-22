@@ -6,11 +6,11 @@
 
 ## 直接安装
 
-[下载 Android 1.0（131）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-131.apk)　·　[下载 Mac 0.1.94（88）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.94-88.zip)　·　[SHA-256 校验值](downloads/SHA256SUMS.txt)
+[下载 Android 1.0（132）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-132.apk)　·　[下载 Mac 0.1.96（90）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip)　·　[SHA-256 校验值](downloads/SHA256SUMS.txt)
 
 - **Android** 需要 Android 8.0 或更新版本。直接安装 APK 即可，触控板和键盘永久免费。此包使用发行签名，无法覆盖不同签名的调试包。
 - **Mac** 支持 Apple 芯片和 Intel，需 macOS 26.6 或更新版本。已使用 Developer ID 签名并通过 Apple 公证。解压后把 TouchMac 拖入「应用程序」，启动并授予辅助功能权限。
-- **连接** 在 Mac 菜单栏登记 USB 设备。Android 和鸿蒙也能扫描 Mac 上的临时二维码进行局域网配对。无线接收需要 Mac 的 /usr/bin/python3 可用，可通过 Xcode 命令行工具安装。
+- **连接** 首次使用请用数据线连接，在 Mac 菜单栏核对并登记设备。拔线后可自动通过同一局域网或蓝牙重连。Android 8 至 11 支持有线和局域网。Android 和鸿蒙的局域网接收需要 Mac 的 /usr/bin/python3。
 
 <details>
 <summary>保留给 iPhone 和 iPad 的旧版配套端</summary>
@@ -41,9 +41,9 @@ open Apple/TouchPadTrial.xcodeproj
 1. 在 Xcode 中选择自己的签名团队，修改 TouchMac 和 TouchPhone 的 Bundle ID。开发环境使用 Xcode 27.3，Mac 工程的最低系统版本为 macOS 26.6。
 2. **Mac** 选择 TouchMac 的 Debug 方案并运行。在系统设置里给自己构建的接收端开启辅助功能。菜单栏只运行一个接收端。Debug 与 Release 均包含多平台接收端。
 3. **iOS / iPadOS** 选择 TouchPhone 和已信任的设备运行。首次使用数据线连接，在 Mac 菜单栏登记设备。自建配置免提醒。
-4. **Android** 按[安卓说明](Mobile/android/README.md)安装 SDK、JDK 和 ZXing Core 后，在仓库根目录执行 `PAD_SELF_BUILT=1 bash Mobile/android/build.sh` 构建免提醒版本。省略环境变量可体验「千机百变」支持页。安卓版没有支付入口。
+4. **Android** 按[安卓说明](Mobile/android/README.md)安装 SDK 和 JDK 后，在仓库根目录执行 `PAD_SELF_BUILT=1 bash Mobile/android/build.sh` 构建免提醒版本。省略环境变量可体验「千机百变」支持页。安卓版没有支付入口。
 5. **鸿蒙** 执行 `python3 Mobile/harmony/sync.py`，再用 DevEco Studio 打开 `Mobile/harmony` 并配置自己的签名。默认关闭商店接入，免费使用且免提醒。
-6. **安卓与鸿蒙配对** 用支持 USB 配件的设备连接数据线并在 Mac 登记，或在同一局域网通过 Mac 菜单栏的二维码配对。配对后可自动重连。请保管好配对码，不要分享凭据或签名文件。
+6. **安卓与鸿蒙配对** 请使用支持 USB 配件模式的设备和可传输数据的线缆。升级到有线信任版本后需重新插线登记一次。不要公开凭据或签名文件。
 
 ## 验证
 

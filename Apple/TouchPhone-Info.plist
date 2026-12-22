@@ -17,7 +17,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
-	<string>131</string>
+	<string>132</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>通过蓝牙连接已配对的 Mac，发送触摸板手势和按键。</string>
 	<key>NSBonjourServices</key>
@@ -30,7 +30,7 @@
 	<key>TouchPadBuyoutProductID</key>
 	<string>io.bolin.minimaltrackpad.phone.unlock</string>
 	<key>TouchPadMacDownloadURL</key>
-	<string>https://raw.githubusercontent.com/qu-bl/mac-trackpad/70080a661c5a59715508c58bacb6a8b3150653c6/downloads/TouchMac-0.1.93-87.zip</string>
+	<string>https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip</string>
 	<key>TouchPadSourcePublished</key>
 	<true/>
 	<key>TouchPadSourceURL</key>

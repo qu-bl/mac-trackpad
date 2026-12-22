@@ -73,31 +73,16 @@ export function enrollment(hello: Uint8Array): Uint8Array | null {
   return validPair(pair) ? pair : null;
 }
 
-// One-use ticket. Only the replacement credential returned over authenticated
-// TLS can be installed in the device key store.
-export function parseTicket(raw: string): Uint8Array | null {
-  if (typeof raw !== 'string' || raw.length !== 133 ||
-    !/^BP1:[0-9a-f]{64}:[0-9a-f]{64}$/.test(raw)) return null;
-  const hex = raw.slice(4, 68) + raw.slice(69);
-  const result = new Uint8Array(64);
-  for (let i = 0; i < 64; ++i) result[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-  return validPair(result) ? result : null;
-}
-
+// Reconnection only. An authenticated host acknowledges the retained USB
+// credential with exactly the two bytes "OK", possibly split across reads.
 export class Response {
-  private partial: Uint8Array = new Uint8Array(34);
-  private used: number = 0;
-  // 0 => wait for more, -1 => reject, 1 => ordinary OK, 2 => replacement token.
-  accept(data: Uint8Array, provisional: boolean): number {
-    const expected = provisional ? 34 : 2;
-    if (!data.length || this.used + data.length > expected) return -1;
-    this.partial.set(data, this.used);
-    this.used += data.length;
-    if (this.used < expected) return 0;
-    if (provisional) return this.partial[0] === 69 && this.partial[1] === 78 ? 2 : -1;
-    return this.partial[0] === 79 && this.partial[1] === 75 ? 1 : -1;
-  }
-  token(): Uint8Array {
-    return this.partial.slice(2, 34);
+  private received: number = 0;
+  accept(data: Uint8Array): number {
+    if (data.length === 0 || this.received + data.length > 2) return -1;
+    for (const byte of data) {
+      if (byte !== (this.received === 0 ? 79 : 75)) return -1;
+      this.received++;
+    }
+    return this.received === 2 ? 1 : 0;
   }
 }

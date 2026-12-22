@@ -5,14 +5,13 @@ import { preferences } from '@kit.ArkData';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { vibrator } from '@kit.SensorServiceKit';
-import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { Store, StoreEvent } from '../store/Store';
 import { Link, ConnectionEvent } from '../core/Link';
 import { Point, command, contacts } from '../core/Wire';
 import { Box, Insets, posture, split } from '../core/Display';
 
 const REPO: string = 'https://github.com/qu-bl/mac-trackpad';
-const MAC_DOWNLOAD: string = 'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.94-88.zip';
+const MAC_DOWNLOAD: string = 'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip';
 const PAGES: string[] = [REPO, REPO + '/issues', REPO + '/blob/main/docs/privacy.md'];
 
 interface Request {
@@ -80,7 +79,6 @@ struct Index {
   private visible: boolean = true;
   private page: boolean = false;
   private disposed: boolean = false;
-  private scanning: boolean = false;
   private refresh: number = -1;
   private lastGeometry: string = '';
   private lastPulse: number = 0;
@@ -233,9 +231,6 @@ struct Index {
       case 'contacts':
         if (req.points) this.transport.send(contacts(req.points));
         break;
-      case 'pair':
-        this.scan();
-        break;
       case 'completed':
         this.done = true;
         this.saveGuide();
@@ -283,22 +278,6 @@ struct Index {
     if (Date.now() - this.lastPulse < 40) return;
     this.lastPulse = Date.now();
     try { await vibrator.startVibration({ type: 'time', duration: 9 }, { usage: 'touch' }); } catch {}
-  }
-
-  private async scan(): Promise<void> {
-    if (this.scanning) return;
-    this.scanning = true;
-    try {
-      const result = await scanBarcode.startScanForResult(this.ctx, {
-        scanTypes: [scanCore.ScanType.QR_CODE],
-        enableAlbum: false
-      });
-      if (!this.disposed) this.transport.enroll(result.originalValue);
-    } catch {
-      this.post(new Notice('未完成扫码。可重新扫描 Mac 端的触控板配对码。'));
-    } finally {
-      this.scanning = false;
-    }
   }
 
   build() {

@@ -11,8 +11,8 @@ import javax.crypto.spec.GCMParameterSpec;
 
 /** Credentials are never passed to WebView, exported in backups, or included in logs. */
 final class PairingStore {
-    private static final String KEY = "pad.enrollment.v1";
-    private static final String LEGACY = "usb_enrollment";
+    // Older credentials have no reliable source marker. Re-enroll once over USB on upgrade.
+    private static final String KEY = "pad.enrollment.usb.v2";
     private static final int MAX = 8;
     private final SharedPreferences preferences;
     private final List<byte[]> pairs = new ArrayList<>();
@@ -47,9 +47,6 @@ final class PairingStore {
                     byte[] pair = Arrays.copyOfRange(raw, i, i + 64);
                     if (Wire.validPair(pair)) pairs.add(pair);
                 }
-            } else {
-                byte[] old = Base64.decode(preferences.getString(LEGACY, ""), Base64.NO_WRAP);
-                if (Wire.validPair(old)) { pairs.add(old); write(); }
             }
             loaded = true;
         } catch (Exception ignored) {
@@ -77,6 +74,6 @@ final class PairingStore {
         byte[] data = Arrays.copyOf(iv, iv.length + encrypted.length);
         System.arraycopy(encrypted, 0, data, 12, encrypted.length);
         return preferences.edit().putString(KEY, Base64.encodeToString(data, Base64.NO_WRAP))
-                .remove(LEGACY).commit();
+                .remove("pad.enrollment.v1").remove("usb_enrollment").commit();
     }
 }

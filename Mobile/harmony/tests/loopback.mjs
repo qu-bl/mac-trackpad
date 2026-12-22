@@ -40,11 +40,11 @@ const source=['Wire','Credential','Discovery'].map(file=>readFileSync(
   new URL('../entry/src/main/ets/core/'+file+'.ets',import.meta.url),'utf8').replace(/^import .*;$/gm,'')).join('\n');
 const js=stripTypeScriptTypes("const {mdns,socket,util,cryptoFramework}=globalThis.testKits;\n"+source,{mode:'transform'});
 const api=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
-let pair=api.parseTicket(config.code);
-for (const provisional of [true,false]) {
+const pair=new Uint8Array(Buffer.from(config.pair,'hex'));
+for (let i=0;i<2;i++) {
   let conn;
-  pair=await new Promise((resolve,reject)=>{
-    conn=new api.WiFi({},pair,provisional,resolve,()=>reject(new Error('Local test connection failed')));
+  await new Promise((resolve,reject)=>{
+    conn=new api.WiFi({},pair,resolve,()=>reject(new Error('Local test connection failed')));
     conn.start();
   });
   const f=api.command;

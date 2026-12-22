@@ -3,7 +3,6 @@ import Foundation
 // Validate all mobile frames at the app boundary even if a transport already checked them.
 enum MobileFrames {
     static let offline=Data(repeating:0,count:9)
-    static let enrollment=Data([0xF0] + [UInt8](repeating:0,count:8))
     static func valid(_ frame:Data)->Bool {
         if frame.first==TouchSnapshot.tag {return TouchSnapshot.unpack(frame) != nil}
         guard let (kind,x,y)=Wire.unpack(frame) else{return false}

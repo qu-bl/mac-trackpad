@@ -40,3 +40,16 @@ precondition(!a.lost(hw) && a.dragOwner==hc)
 eq(a.decide(source:hc,kind:4),.send)
 eq(a.decide(source:i,kind:1),.resetThenSend)
 print("PASS: Harmony handover and stale Wi-Fi disconnect do not release a wired drag")
+
+for (cable,wifi,ble) in [(hc,hw,HostInputSource.harmonyBluetooth),(d,.androidWireless,.androidBluetooth)] {
+    precondition(cable.canReplace(wifi) && cable.canReplace(ble))
+    precondition(wifi.canReplace(ble) && !wifi.canReplace(cable))
+    precondition(!ble.canReplace(wifi) && !ble.canReplace(cable))
+    precondition(ble.canReplace(nil) && ble.canReplace(ble) && ble.mobileRoute=="蓝牙")
+    a.reset()
+    eq(a.decide(source:ble,kind:3),.send)
+    precondition(a.lost(ble))
+    eq(a.decide(source:wifi,kind:3),.send)
+    precondition(!a.lost(ble) && a.dragOwner==wifi)
+}
+print("PASS: wired > Wi-Fi > Bluetooth priority, stale Bluetooth disconnect does not release a Wi-Fi drag")

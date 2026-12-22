@@ -16,7 +16,10 @@
       <h1 aria-label="欢迎使用"><span>欢</span><span>迎</span><span>使</span><span>用</span></h1>
       <h2>Mac 触摸板</h2>
       <div class="links">
-        <button class="source" data-link="source">已在 GitHub 公开源码 <span>↗</span></button>
+        <div class="resourceLinks">
+          <button id="source" class="source" data-link="source" role="link">已在 GitHub 公开源码 <span aria-hidden="true">↗</span></button>
+          <button id="privacy" class="source" data-link="privacy" role="link">隐私政策 <span aria-hidden="true">↗</span></button>
+        </div>
         <button id="copy"><span id="copyTitle">复制 Mac 端下载链接</span><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M5 15H4q-2 0-2-2V4q0-2 2-2h8q2 0 2 2v1"/><rect x="6" y="6" width="12" height="14" rx="2.2"/></svg></button>
       </div>
     </div>
@@ -28,7 +31,6 @@
       <div class="connectText">
         <h2 id="connectTitle">请先使用数据线连接到电脑</h2>
         <p id="connectionState" aria-live="polite"></p>
-        <button id="pair">扫描 Mac 配对码</button>
       </div>
     </div>
     <button class="next" id="learn">点击任意位置继续</button>
@@ -39,7 +41,6 @@
     <div id="caption" aria-live="polite"><h3 id="gesture"></h3><p id="directions"></p></div>
   </section>
   <div id="board"></div>
-  <button id="offlinePair" hidden>未连接 Mac<span>扫描 Mac 配对码</span></button>
   <div id="keyHelp" hidden>轻点键盘右上角的黑色按键收起键盘</div>
   <div id="indicator" aria-hidden="true"></div>
   <canvas id="paper" hidden aria-hidden="true"></canvas>
@@ -63,7 +64,6 @@
     </div>
   </section>
   <!-- support-end -->
-  <button id="help" aria-label="使用帮助与隐私政策" hidden><span>i</span></button>
   <aside id="cover" hidden>
     <article id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
       <header><strong id="sheetTitle"></strong><button id="done">完成</button></header>
@@ -74,20 +74,6 @@
         <p>源码已公开，你也可以自行构建免提醒版。</p>
         <!-- details-end -->
         <button id="sourceAddress" data-link="source" role="link"></button>
-      </div>
-      <div id="aboutPad" hidden>
-        <h3>连接 Mac</h3>
-        <p>在 Mac 上打开多平台配套端，允许它使用辅助功能。用数据线连接手机，并在两端确认登记。也可以让两台设备连入同一局域网，扫描 Mac 显示的配对码。</p>
-        <button id="scanHelp">扫描 Mac 配对码</button>
-        <h3>使用触摸板和键盘</h3>
-        <p>单指滑动控制指针，轻点确认，双指滑动滚动。五指同时按住约半秒呼出键盘，轻点键盘右上角收起。</p>
-        <p>折叠屏展开后，键盘和触摸板各占一半。折叠后按手机布局使用。</p>
-        <button id="replay">重新学习手势</button>
-        <h3>隐私与支持</h3>
-        <p>手势与按键只传给已配对的 Mac。扫码只用于配对，配对凭据保存在本机。离开应用即停止发送触控操作。</p>
-        <button data-link="privacy">查看项目隐私政策 ↗</button>
-        <button data-link="issues">反馈问题 ↗</button>
-        <button data-link="source">前往 GitHub 项目 ↗</button>
       </div>
     </article>
   </aside>

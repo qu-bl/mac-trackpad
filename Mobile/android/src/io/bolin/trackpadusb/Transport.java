@@ -53,6 +53,7 @@ abstract class Transport extends Thread {
         closer.setDaemon(true);
         closer.start();
     }
+    int batchFrames() { return 1; }
     final void pump(OutputStream out, byte[] enrollment) throws IOException, InterruptedException {
         if (closed || stopping) return;
         out.write(Wire.HEARTBEAT); out.flush();
@@ -63,6 +64,11 @@ abstract class Transport extends Thread {
             byte[] frame = queue.poll(400, TimeUnit.MILLISECONDS);
             if (stopping) break;
             out.write(frame != null ? frame : Wire.HEARTBEAT);
+            for (int n = 1; n < batchFrames() && !stopping; n++) {
+                byte[] next = queue.poll();
+                if (next == null) break;
+                out.write(next);
+            }
             out.flush(); lastWrite = TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
         }
         if (!closed) {
@@ -75,7 +81,7 @@ abstract class Transport extends Thread {
     @Override public final void run() {
         try { if (!closed) connect(); }
         catch (IOException | InterruptedException | GeneralSecurityException | RuntimeException ignored) {
-            // Retrying is owned by Connections. Never log endpoints, tickets or credentials.
+            // Retrying is owned by Connections. Never log endpoints or credentials.
         } finally {
             ready = false; closed = true;
             closeLink();
@@ -103,16 +109,15 @@ abstract class Transport extends Thread {
         final InetSocketAddress address;
         final String service;
         private final List<byte[]> saved;
-        private final byte[] ticket;
         private byte[] selected;
         private volatile Socket socket;
 
         Wifi(Observer o, boolean full, String name, InetSocketAddress addr,
-             List<byte[]> known, byte[] enrollmentTicket) {
+             List<byte[]> known) {
             super(o, full);
             service = name; address = addr;
             saved = new ArrayList<>(known);
-            ticket = enrollmentTicket;
+            saved.removeIf(p -> !Wire.validPair(p));
         }
         @Override void closeLink() {
             Socket s = socket;
@@ -129,8 +134,7 @@ abstract class Transport extends Thread {
                 chain[0].checkValidity();
                 try {
                     byte[] digest = MessageDigest.getInstance("SHA-256").digest(chain[0].getEncoded());
-                    List<byte[]> eligible = ticket == null ? saved : Collections.singletonList(ticket);
-                    for (byte[] pair : eligible) {
+                    for (byte[] pair : saved) {
                         if (MessageDigest.isEqual(digest, Arrays.copyOf(pair, 32))) {
                             selected = pair;
                             return;
@@ -142,6 +146,7 @@ abstract class Transport extends Thread {
         };
 
         @Override void connect() throws IOException, GeneralSecurityException, InterruptedException {
+            if (saved.isEmpty()) return;
             SSLContext context = SSLContext.getInstance("TLS");
             context.init(null, new TrustManager[]{trust}, null);
             try (SSLSocket tls = (SSLSocket) context.getSocketFactory().createSocket()) {
@@ -162,12 +167,7 @@ abstract class Transport extends Thread {
                 OutputStream out = tls.getOutputStream();
                 out.write(selected, 32, 32); out.flush();
                 int first = in.readUnsignedByte(), second = in.readUnsignedByte();
-                byte[] enrollment = null;
-                if (ticket != null && first == 'E' && second == 'N') {
-                    enrollment = Arrays.copyOf(ticket, 64);
-                    in.readFully(enrollment, 32, 32);
-                    if (!Wire.validPair(enrollment) || MessageDigest.isEqual(ticket, enrollment)) return;
-                } else if (ticket != null || first != 'O' || second != 'K') return;
+                if (first != 'O' || second != 'K') return;
 
                 // After the greeting the server never sends input. A close or an unexpected
                 // byte tears down this route immediately, even when the pointer is idle.
@@ -178,7 +178,7 @@ abstract class Transport extends Thread {
                 }, "PadWifiMonitor");
                 reader.setDaemon(true);
                 reader.start();
-                pump(out, enrollment);
+                pump(out, null);
             }
         }
     }

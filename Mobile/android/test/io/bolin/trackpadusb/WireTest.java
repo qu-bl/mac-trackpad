@@ -1,10 +1,5 @@
 package io.bolin.trackpadusb;
 
-import com.google.zxing.*;
-import com.google.zxing.common.BitMatrix;
-import com.google.zxing.common.HybridBinarizer;
-import com.google.zxing.qrcode.QRCodeReader;
-import com.google.zxing.qrcode.QRCodeWriter;
 import java.util.*;
 
 public final class WireTest {
@@ -46,24 +41,15 @@ public final class WireTest {
         byte[] welcome = new byte[16384];
         welcome[0]='P'; welcome[1]='A'; welcome[2]='D'; welcome[3]='2';
         check(Wire.welcome(welcome,68) == null);
-        StringBuilder code = new StringBuilder("BP1:");
-        for (int i = 0; i < 64; ++i) {
-            welcome[4+i]=(byte)i;
-            if (i == 32) code.append(':');
-            code.append(String.format(Locale.ROOT, "%02x", i));
-        }
+        for (int i = 0; i < 64; ++i) welcome[4+i] = (byte)i;
         check(Wire.welcome(welcome,67) == null);
         check(Wire.welcome(welcome,16384) == null);
-        check(Arrays.equals(Wire.welcome(welcome,68), Wire.ticket(code.toString())));
-        check(Wire.ticket(code.toString().toUpperCase(Locale.ROOT)) == null);
-        check(Wire.ticket("https://example.invalid") == null);
-        check(Wire.ticket(code.toString()+"\n") == null);
-        BitMatrix qr = new QRCodeWriter().encode(code.toString(),BarcodeFormat.QR_CODE,400,400);
-        byte[] y = new byte[400*400];
-        for (int i=0;i<y.length;i++) y[i]=qr.get(i%400,i/400)?0:(byte)255;
-        PlanarYUVLuminanceSource src = new PlanarYUVLuminanceSource(y,400,400,0,0,400,400,false);
-        String decoded = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(src))).getText();
-        check(Arrays.equals(Wire.ticket(decoded),Wire.welcome(welcome,68)));
-        System.out.println("PASS " + passed + " wire, contacts, AOA, media range and local QR checks");
+        check(Arrays.equals(Wire.welcome(welcome,68), Arrays.copyOfRange(welcome,4,68)));
+        Arrays.fill(welcome,36,68,(byte)0);
+        check(Wire.welcome(welcome,68) == null);
+        Arrays.fill(welcome,4,36,(byte)0);
+        welcome[36] = 1;
+        check(Wire.welcome(welcome,68) == null);
+        System.out.println("PASS " + passed + " wire, contacts, AOA, media range checks");
     }
 }

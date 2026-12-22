@@ -39,4 +39,5 @@ Mobile/harmony/AppScope/resources/base/media/app_icon.png
 Mobile/harmony/entry/src/main/resources/base/media/launch_icon.png
 *.aab
 *.apks
-!downloads/MinimalTrackpad-1.0-131.apk
+!downloads/MinimalTrackpad-1.0-132.apk
+*.app
