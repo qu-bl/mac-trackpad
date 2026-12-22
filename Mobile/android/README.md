@@ -1,6 +1,6 @@
-# 极简触控板 · Android 1.0（132）
+# 极简触控板 · Android 1.0（133）
 
-[下载安装包](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-132.apk) · [Mac 配套端](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip)
+[下载安装包](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-133.apk) · [Mac 配套端](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip)
 
 首次构建请在仓库根目录运行 `python3 Scripts/prepare.py`。Mac 端使用 [Apple](../../Apple/) 中 TouchMac 的 Debug 方案。
 
@@ -23,7 +23,7 @@
 
 需要 JDK、Android SDK Platform 36、Build Tools 36.0.0、Bash、zip、shasum。默认从 Android Studio 的 JBR 目录读取 JDK，或设置 JAVA_HOME。SDK 使用 ANDROID_SDK_ROOT，也可分别指定 PAD_ANDROID_JAR 和 PAD_BUILD_TOOLS。
 
-在本目录运行 bash build.sh。脚本打包 ../shared 中的界面、手势模型和开源声明。构建时会将支持页替换为安卓专用页面。输出 build/MinimalTrackpad-1.0-132-debug.apk。默认在 ~/.android/bolin-pad 生成独立的本地调试密钥，不能用于商店发行。设置 PAD_KEYSTORE 后可通过标准输入提供已有测试密钥的口令。请勿将密钥放进源码包或提交到仓库。
+在本目录运行 bash build.sh。脚本打包 ../shared 中的界面、手势模型和开源声明。构建时会将支持页替换为安卓专用页面。输出 build/MinimalTrackpad-1.0-133-debug.apk。默认在 ~/.android/bolin-pad 生成独立的本地调试密钥，不能用于商店发行。设置 PAD_KEYSTORE 后可通过标准输入提供已有测试密钥的口令。请勿将密钥放进源码包或提交到仓库。
 
 运行 bash tests.sh 需 Python 3、OpenSSL 及仓库里的 Apple 工程。测试覆盖帧编码、越界输入、媒体分段、USB 登记报文、局域网 TLS 验证与重连，以及蓝牙认证、加密和分片。测试使用临时证书和本机回环地址，不控制电脑。蓝牙射频、USB 拔插、铰链和系统多指冲突需在真机上验证。
 

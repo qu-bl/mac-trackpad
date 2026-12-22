@@ -32,6 +32,11 @@ function exercise(dir,ios){
   const script=name=>vm.runInContext(fs.readFileSync(path.join(dir,name),'utf8'),cx,{filename:name});
   script('hand-data.js');script('hand.js');
   const bytes=Buffer.from(cx.PadPoseData,'base64');
+  const vertices=bytes.readUInt32LE(0);
+  const mesh={5004:[29952,2000],5138:[30816,2050]}[vertices];
+  assert(mesh,'unexpected hand mesh');
+  const [indices,rows]=mesh;
+  assert.equal(bytes.readUInt32LE(4),indices);
   function sampleWeights(i,sec){
     const start=24+12*i,duration=bytes.readUInt32LE(start)/120;
     const offset=bytes.readUInt32LE(start+4),n=bytes.readUInt32LE(start+8);
@@ -53,7 +58,7 @@ function exercise(dir,ios){
     assert.equal(pending.size,1);
     const [id,cb]=pending.entries().next().value;pending.delete(id);const prev=s.frames;
     cb(time+=ms);
-    assert.equal(s.frames,prev+1);assert.equal(s.indices,29952);
+    assert.equal(s.frames,prev+1);assert.equal(s.indices,indices);
     assert.equal(s.u['weight[0]'].length,24);assert.equal(s.u['dots[0]'].length,20);
     assert(Object.values(s.u).flat().every(Number.isFinite));
     assert(s.u.view[0]>0 && s.u.view[1]>0);
@@ -75,7 +80,7 @@ function exercise(dir,ios){
     }
   }
   let count=0;while(pending.size&&count++<80)tick(90);
-  assert(!pending.size);assert(s.maxIndex===5003);assert.deepEqual(s.texture,[128,2000,1024000]);
+  assert(!pending.size);assert(s.maxIndex===vertices-1);assert.deepEqual(s.texture,[128,rows,128*rows*4]);
   set(1);tick();events.webglcontextlost({preventDefault(){}});assert(!pending.size);
   events.webglcontextrestored();tick();assert.equal(s.programs,4);
   set(18,390,844,true);tick();assert(!pending.size);

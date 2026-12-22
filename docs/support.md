@@ -6,22 +6,18 @@
 
 ## Android 和鸿蒙
 
-1. [下载安装 Android APK](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-132.apk)，鸿蒙用户请使用对应的原生客户端。Mac 上请退出旧版接收端，安装[多平台 Mac 配套端 0.1.96（90）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip)，可[核对校验值](../downloads/SHA256SUMS.txt)。
+1. [下载安装 Android APK](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-133.apk)，鸿蒙用户请使用对应的原生客户端。Mac 上请退出旧版接收端，安装[多平台 Mac 配套端 0.1.96（90）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip)，可[核对校验值](../downloads/SHA256SUMS.txt)。
 2. 解压后将 TouchMac.app 拖入「应用程序」并启动。在「系统设置 → 隐私与安全性 → 辅助功能」允许该应用控制电脑。
 3. 用数据线接入支持 USB 配件模式的设备，允许配件连接，在 Mac 菜单栏核对并登记。看到「已记住该设备」后按引导继续。升级至有线信任版本后，请先重新插线登记。
 4. 拔线后可通过同一局域网自动重连。Mac 需要 /usr/bin/python3，若提示安装命令行工具，请完成安装后重启配套端。局域网不可用时，鸿蒙和 Android 12 及以上设备可通过蓝牙重连。请允许蓝牙或附近设备权限。
 
 Android 的触控板和键盘永久免费。支持页可以轻点空白处关闭。点「前往千机百变」会尝试打开应用或其 Google Play 页面。
 
-## iPhone 和 iPad 的 Mac 配套端
-
-[下载 Mac 配套端 0.1.93（87）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/70080a661c5a59715508c58bacb6a8b3150653c6/downloads/TouchMac-0.1.93-87.zip) · [校验文件](https://raw.githubusercontent.com/qu-bl/mac-trackpad/70080a661c5a59715508c58bacb6a8b3150653c6/downloads/TouchMac-0.1.93-87.zip.sha256)
-
-解压后将 TouchMac.app 拖入「应用程序」，从那里打开。它运行在菜单栏中。这个版本已使用 Developer ID 签名并通过 Apple 公证。更新前先退出旧版配套端。
-
-本版 ZIP 的 SHA-256 为 `32d0bca477e6486097b0b860f4ab46f73b1deff71b566c948781e669f6b3e263`。
-
 ## iPhone 和 iPad 第一次连接
+
+[下载 Mac 配套端 0.1.96（90）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip) · [校验文件](../downloads/SHA256SUMS.txt)
+
+解压后将 TouchMac.app 拖入「应用程序」。更新前请退出正在运行的配套端。
 
 1. 在 Mac 上启动极简触控板，点击菜单栏中的触摸板图标。按提示在「系统设置 → 隐私与安全性 → 辅助功能」中允许该应用控制电脑。如有提示，重新打开应用。
 2. 打开 iPhone 或 iPad 上的极简触控板。保持设备解锁，用数据线连接 Mac。出现系统提示时，核对电脑后选择「信任」。

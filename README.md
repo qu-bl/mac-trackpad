@@ -6,18 +6,15 @@
 
 ## 直接安装
 
-[下载 Android 1.0（132）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-132.apk)　·　[下载 Mac 0.1.96（90）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip)　·　[SHA-256 校验值](downloads/SHA256SUMS.txt)
+[下载 Android 1.0（133）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-133.apk)　·　[下载 Mac 0.1.96（90）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip)　·　[SHA-256 校验值](downloads/SHA256SUMS.txt)
 
 - **Android** 需要 Android 8.0 或更新版本。直接安装 APK 即可，触控板和键盘永久免费。此包使用发行签名，无法覆盖不同签名的调试包。
 - **Mac** 支持 Apple 芯片和 Intel，需 macOS 26.6 或更新版本。已使用 Developer ID 签名并通过 Apple 公证。解压后把 TouchMac 拖入「应用程序」，启动并授予辅助功能权限。
 - **连接** 首次使用请用数据线连接，在 Mac 菜单栏核对并登记设备。拔线后可自动通过同一局域网或蓝牙重连。Android 8 至 11 支持有线和局域网。Android 和鸿蒙的局域网接收需要 Mac 的 /usr/bin/python3。
 
-<details>
-<summary>保留给 iPhone 和 iPad 的旧版配套端</summary>
+[Google Play 封闭测试报名](https://play.google.com/apps/testing/io.bolin.trackpadusb) 仅限已获得测试资格的 Google 账号。请使用该账号在网页上选择加入，再从 Google Play 安装。通过 APK 直装不会自动报名。
 
-[下载 Mac 配套端 0.1.93（87）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/70080a661c5a59715508c58bacb6a8b3150653c6/downloads/TouchMac-0.1.93-87.zip) · [SHA-256](https://raw.githubusercontent.com/qu-bl/mac-trackpad/70080a661c5a59715508c58bacb6a8b3150653c6/downloads/TouchMac-0.1.93-87.zip.sha256)。需要 macOS 26.6 或更高版本，支持 Apple 芯片和 Intel。已通过 Apple 公证。
-
-</details>
+## 源码目录
 
 | 平台 | 源码与构建入口 |
 | --- | --- |
@@ -61,9 +58,7 @@ node Mobile/harmony/tests/store.mjs
 
 ## 源码和素材
 
-公开版本使用独立生成的 3D 手势模型和代码绘制的键盘，外观与发行版本可能有差异。仓库不含第三方原始手模、产品参考照片、签名私钥和个人配对信息。
-
-仓库根目录的 `TouchPad.xcodeproj` 与 `Sources` 保留早期 Apple 版，当前多平台开发请使用 [Apple](Apple/) 和 [Mobile](Mobile/)。旧版构建方式见[原说明](https://github.com/qu-bl/mac-trackpad/blob/ca6abcbeee6e54b41344dd7fb169319f11100129/README.md)。
+自建版使用可离线生成的 3D 手模和代码绘制的键盘。发行版采用授权手模制作的动画，手势逻辑一致，外观有差异。仓库不含第三方原始手模、产品参考照片、签名私钥和个人配对信息。
 
 构建源码已公开。代码许可证尚未选定，项目未因此授予再分发权。GitHub 标志仍遵循 GitHub 自己的使用规范，见[GitHub 标志使用声明](Mobile/shared/GitHubLogo-Notice.txt)。
 

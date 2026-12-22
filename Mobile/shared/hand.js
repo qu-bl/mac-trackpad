@@ -7,7 +7,8 @@ function loadHand(canvas) {
   for(let i=0;i<binary.length;i++)binary[i]=bytes.charCodeAt(i);
   const buf=binary.buffer;
   const [count,ni,nm,nf,clips,fine]=new Uint32Array(buf,0,6);
-  if(count!==5004||ni!==29952||nm!==24||nf!==1651||clips!==19||fine!==6)
+  const knownMesh=(count===5004 && ni===29952) || (count===5138 && ni===30816);
+  if(!knownMesh||nm!==24||nf!==1651||clips!==19||fine!==6)
     throw Error('手势模型数据异常');
   const chunks=new Uint32Array(buf,24,clips*3);
   const stride=28+nm,off=24+clips*12,states=new Float32Array(buf,off,nf*stride);

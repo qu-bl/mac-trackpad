@@ -1743,9 +1743,10 @@ struct Introduction:View {
         NavigationStack {
             ScrollView {
                 VStack(alignment:.leading,spacing:12) {
-                    detail("买测试设备要花钱，适配新系统、修复问题要花时间。只靠为爱发电，很难一直做下去。")
+                    detail("Apple 开发者账号每年要续费 99 美元。适配新系统、真机测试和上架审核也需要时间。")
+                    detail("所有功能都能免费用。如果你愿意支持后续更新，付费一次就能永久关闭提醒。")
                     if sourcePublished,let repository {
-                        detail("如果你不想付费，也不想再看到这个页面，可以用已公开的源码自行构建。")
+                        detail("源码已公开，你也可以自行构建免提醒版。")
                         Link(destination:repository) {
                             Text(verbatim:repository.absoluteString)
                                 .underline()

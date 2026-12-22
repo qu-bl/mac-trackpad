@@ -10,7 +10,7 @@ xcuserdata/
 *.pem
 .env*
 *.local.xcconfig
-Sources/GitHub_Invertocat_White.png
+**/GitHub_Invertocat_White.png
 # Generated assets and build tools
 **/hand-data.js
 **/__pycache__/
@@ -39,5 +39,5 @@ Mobile/harmony/AppScope/resources/base/media/app_icon.png
 Mobile/harmony/entry/src/main/resources/base/media/launch_icon.png
 *.aab
 *.apks
-!downloads/MinimalTrackpad-1.0-132.apk
+!downloads/MinimalTrackpad-1.0-133.apk
 *.app

@@ -2,7 +2,7 @@
 
 首次构建请在仓库根目录运行 `python3 Scripts/prepare.py`。Mac 端使用 [Apple](../../Apple/) 中 TouchMac 的 Debug 方案。
 
-应用采用 Stage 工程，手机和平板共用一个入口。ArkTS 负责屏幕、连接、配对、触感和生命周期，ArkWeb 从 HAP 内加载与 Android 一致的本地界面、键盘和实时 3D 小手。包名为 `io.bolin.minimaltrackpad`，内部版本号为 132。
+应用采用 Stage 工程，手机和平板共用一个入口。ArkTS 负责屏幕、连接、配对、触感和生命周期，ArkWeb 从 HAP 内加载与 Android 一致的本地界面、键盘和实时 3D 小手。包名为 `io.bolin.minimaltrackpad`，内部版本号为 133。
 
 ## 构建
 

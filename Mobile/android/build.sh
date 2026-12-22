@@ -37,7 +37,7 @@ jar cf "$tmp/pad.jar" -C "$tmp/classes" .
 "$tools/d8" --min-api 26 --lib "$platform" --output "$tmp/dex" "$tmp/pad.jar"
 (cd "$tmp/dex"; zip -q -j ../unsigned.apk classes*.dex)
 "$tools/zipalign" -f -p 4 "$tmp/unsigned.apk" "$tmp/aligned.apk"
-name=MinimalTrackpad-1.0-132
+name=MinimalTrackpad-1.0-133
 variant=-debug
 if [[ "${PAD_RELEASE:-0}" == 1 ]]; then
     : "${PAD_KEYSTORE:?Provide a release keystore}" "${PAD_SIGNING_PASSWORD:?Provide the keystore password}" "${PAD_ALIAS:?Provide the key alias}"
