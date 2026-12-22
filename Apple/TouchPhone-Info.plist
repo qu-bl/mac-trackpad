@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>CFBundleDisplayName</key>
+	<string>极简触控板</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>131</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>通过蓝牙连接已配对的 Mac，发送触摸板手势和按键。</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_bolin-pad2._tcp</string>
+		<string>_bolin-pad2._udp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>在局域网内自动发现已配对的 Mac，发送触摸板手势和按键。</string>
+	<key>TouchPadBuyoutProductID</key>
+	<string>io.bolin.minimaltrackpad.phone.unlock</string>
+	<key>TouchPadMacDownloadURL</key>
+	<string>https://raw.githubusercontent.com/qu-bl/mac-trackpad/70080a661c5a59715508c58bacb6a8b3150653c6/downloads/TouchMac-0.1.93-87.zip</string>
+	<key>TouchPadSourcePublished</key>
+	<true/>
+	<key>TouchPadSourceURL</key>
+	<string>https://github.com/qu-bl/mac-trackpad</string>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+	</array>
+</dict>
+</plist>

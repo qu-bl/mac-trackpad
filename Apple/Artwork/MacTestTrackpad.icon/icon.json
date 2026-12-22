@@ -1,0 +1,67 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "srgb:0.81851,0.86200,0.83707,1.00000",
+      "srgb:0.51851,0.53500,0.53203,1.00000"
+    ]
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "Peach.png",
+          "name" : "五指 · 蜜桃晕染"
+        }
+      ],
+      "name" : "03  蜜桃小手",
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.46
+      },
+      "specular" : false,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0
+      }
+    },
+    {
+      "layers" : [
+        {
+          "image-name" : "Glass.svg",
+          "name" : "白色触摸面"
+        }
+      ],
+      "name" : "02  白色玻璃",
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0
+      }
+    },
+    {
+      "layers" : [
+
+      ],
+      "name" : "01  银色底座",
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.48
+      },
+      "specular" : false,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}

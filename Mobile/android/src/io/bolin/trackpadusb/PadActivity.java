@@ -1,0 +1,267 @@
+package io.bolin.trackpadusb;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.*;
+import android.view.*;
+import android.webkit.*;
+import org.json.*;
+
+public final class PadActivity extends Activity implements Connections.Listener {
+    private static final String INTRO = "didFinishPhoneOnboarding_v1";
+    private static final int CAMERA = 131;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private WebView web;
+    private LayoutProbe layout;
+    private Connections links;
+    private ScanDialog scanner;
+    private boolean resumed, ready, scanRequested;
+    private volatile boolean canSend;
+    private String lastDevice = "";
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressWarnings("deprecation")
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        links = new Connections(this, this);
+        layout = new LayoutProbe(this, web, this::device);
+        setContentView(web);
+        fitWindow();
+        web.setBackgroundColor(Color.BLACK);
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setLongClickable(false); web.setOnLongClickListener(v -> true);
+        web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        web.setOnApplyWindowInsetsListener((v, insets) -> { ui.post(this::device); return insets; });
+        web.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> device());
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setTextZoom(100);
+        settings.setUseWideViewPort(true);
+        settings.setSupportZoom(false);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setGeolocationEnabled(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        web.setWebViewClient(new LocalPage(this));
+        web.addJavascriptInterface(new Bridge(), "PadNative");
+        web.loadUrl(LocalPage.HOME);
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::dispatchBack);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void fitWindow() {
+        Window w = getWindow();
+        WindowManager.LayoutParams a = w.getAttributes();
+        if (Build.VERSION.SDK_INT >= 28) a.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30 ?
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS :
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        Display d = getWindowManager().getDefaultDisplay();
+        Display.Mode mode = d.getMode();
+        for (Display.Mode m : d.getSupportedModes()) {
+            if (m.getPhysicalWidth() == mode.getPhysicalWidth() && m.getPhysicalHeight() == mode.getPhysicalHeight()
+                    && m.getRefreshRate() <= 120.5f && m.getRefreshRate() > mode.getRefreshRate()) mode = m;
+        }
+        if (a.preferredDisplayModeId != mode.getModeId()) a.preferredDisplayModeId = mode.getModeId();
+        w.setAttributes(a);
+        if (Build.VERSION.SDK_INT >= 30) {
+            w.setDecorFitsSystemWindows(false);
+            WindowInsetsController controller = w.getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(WindowInsets.Type.systemBars());
+            }
+        } else {
+            w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN);
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume(); resumed = true;
+        web.onResume(); fitWindow();
+        layout.observe(); device();
+        links.resume(); links.publish();
+        active(true);
+        if (scanRequested) showScan();
+    }
+    @Override protected void onPause() {
+        resumed = false;
+        if (scanner != null) scanner.dismiss();
+        active(false);
+        links.pause();
+        layout.detach();
+        web.onPause();
+        super.onPause();
+    }
+    @Override protected void onDestroy() {
+        ready = false; canSend = false;
+        links.destroy();
+        ui.removeCallbacksAndMessages(null);
+        web.removeJavascriptInterface("PadNative");
+        if (web.getParent() instanceof ViewGroup) ((ViewGroup)web.getParent()).removeView(web);
+        web.destroy();
+        super.onDestroy();
+    }
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (web == null || links == null) return;
+        if (focus) { fitWindow(); device(); }
+        canSend = resumed && focus && scanner == null;
+        if (!focus && resumed) {
+            links.send(Wire.CLEAR); links.send(Wire.HIDE); links.send(Wire.RELEASE);
+        }
+    }
+    @Override public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        fitWindow(); web.post(this::device);
+    }
+    private void active(boolean isActive) {
+        canSend = isActive && hasWindowFocus() && scanner == null;
+        event(obj("type","active","active",isActive));
+    }
+
+    static JSONObject obj(Object... values) {
+        JSONObject o = new JSONObject();
+        try {
+            for (int i = 0; i < values.length; i += 2) o.put((String) values[i], values[i+1]);
+            return o;
+        } catch (JSONException e) { throw new IllegalArgumentException(e); }
+    }
+    private void event(JSONObject json) {
+        if (!ready || isDestroyed()) return;
+        web.evaluateJavascript("if(window.padEvent)window.padEvent(" + json.toString() + ")", null);
+    }
+    private void device() {
+        if (!ready || isDestroyed() || web.getWidth() == 0 || web.getHeight() == 0) return;
+        JSONObject description = layout.describe(getPreferences(MODE_PRIVATE).getBoolean(INTRO, false));
+        String signature = description.toString();
+        if (signature.equals(lastDevice)) return;
+        lastDevice = signature;
+        event(description);
+    }
+    private void startPage() {
+        ready = true;
+        lastDevice = "";
+        device(); links.publish(); active(resumed);
+    }
+    @Override public void changed(String route, boolean paired, String host) {
+        boolean connected = !"offline".equals(route);
+        web.setKeepScreenOn(resumed && connected);
+        event(obj("type","connection","connected",connected,"paired",paired,"route",route,"host",host));
+    }
+    @Override public void notice(String message) { event(obj("type","notice","message",message)); }
+
+    private static final String QIANJI = "com.bolin.one";
+    private void openQianji() {
+        if (!resumed) return;
+        // Use the launcher registered by Qianji. Never take an intent or package from JS.
+        try {
+            Intent app = getPackageManager().getLaunchIntentForPackage(QIANJI);
+            if (app != null) { startActivity(app); return; }
+        } catch (ActivityNotFoundException | SecurityException ignored) {}
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://play.google.com/store/apps/details?id=" + QIANJI))
+                    .addCategory(Intent.CATEGORY_BROWSABLE));
+        } catch (ActivityNotFoundException | SecurityException missing) {
+            notice("暂时无法打开，请在应用商店搜索「千机百变」。");
+        }
+    }
+    void link(String url) {
+        if (!resumed || !LocalPage.allowed(url)) return;
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)); }
+        catch (ActivityNotFoundException | SecurityException missing) { notice("没有找到可打开链接的浏览器。"); }
+    }
+    private void copy(String text) {
+        if (!resumed || !LocalPage.REPO.equals(text)) return;
+        getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("极简触控板", text));
+    }
+    private void requestScan() {
+        if (!resumed || scanner != null) return;
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) showScan();
+        else requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA);
+    }
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code != CAMERA) return;
+        if (results.length == 1 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            if (resumed) showScan(); else scanRequested = true;
+        } else notice("扫码需要相机权限，也可使用数据线连接。");
+    }
+    private void showScan() {
+        scanRequested = false;
+        if (scanner != null || !resumed) return;
+        scanner = new ScanDialog(this);
+        scanner.setOnDismissListener(dialog -> {
+            scanner = null;
+            canSend = resumed && hasWindowFocus();
+            if (resumed) fitWindow();
+        });
+        canSend = false;
+        scanner.show();
+    }
+    void scanned(byte[] key) { if (resumed) links.pair(key); }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() { dispatchBack(); }
+    private void dispatchBack() {
+        if (!ready) { moveTaskToBack(true); return; }
+        web.evaluateJavascript("!!(window.padEvent && window.padEvent({type:'back'}))", answer -> {
+            if (resumed && !isDestroyed() && !"true".equals(answer)) moveTaskToBack(true);
+        });
+    }
+
+    public final class Bridge {
+        @JavascriptInterface public void post(String raw) {
+            if (raw == null || raw.length() > 4096) return;
+            try {
+                JSONObject msg = new JSONObject(raw);
+                String type = msg.getString("type");
+                if ("send".equals(type)) {
+                    if (canSend) links.send(Wire.frame(msg.getString("key"),
+                            msg.has("x") ? msg.getDouble("x") : 0, msg.has("y") ? msg.getDouble("y") : 0));
+                } else if ("contacts".equals(type)) {
+                    if (!canSend) return;
+                    JSONArray points = msg.getJSONArray("points");
+                    if (points.length() > 5) return;
+                    double[] coords = new double[2 * points.length()];
+                    for (int i = 0; i < points.length(); ++i) {
+                        coords[2*i] = points.getJSONObject(i).getDouble("x");
+                        coords[2*i+1] = points.getJSONObject(i).getDouble("y");
+                    }
+                    links.send(Wire.contacts(coords));
+                } else ui.post(() -> {
+                    if (isDestroyed()) return;
+                    if ("ready".equals(type)) { startPage(); return; }
+                    if (!ready || !resumed) return;
+                    switch (type) {
+                        case "pair": requestScan(); break;
+                        case "copy": copy(msg.optString("text")); break;
+                        case "link": link(msg.optString("url")); break;
+                        case "haptic": web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); break;
+                        case "completed": getPreferences(MODE_PRIVATE).edit().putBoolean(INTRO,true).apply(); break;
+                        case "qianji": openQianji(); break;
+                    }
+                });
+            } catch (JSONException ignored) {}
+        }
+    }
+}

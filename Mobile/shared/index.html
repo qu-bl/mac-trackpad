@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'none'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<title>极简触控板</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="keyboard.css">
+</head>
+<body>
+<main id="surface">
+  <section class="page" id="welcome" hidden>
+    <div class="center">
+      <h1 aria-label="欢迎使用"><span>欢</span><span>迎</span><span>使</span><span>用</span></h1>
+      <h2>Mac 触摸板</h2>
+      <div class="links">
+        <button class="source" data-link="source">已在 GitHub 公开源码 <span>↗</span></button>
+        <button id="copy"><span id="copyTitle">复制 Mac 端项目链接</span><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M5 15H4q-2 0-2-2V4q0-2 2-2h8q2 0 2 2v1"/><rect x="6" y="6" width="12" height="14" rx="2.2"/></svg></button>
+      </div>
+    </div>
+    <button class="next" id="begin">轻点继续</button>
+  </section>
+  <section class="page" id="connection" hidden>
+    <div class="center connect">
+      <canvas id="cable" width="642" height="348" aria-hidden="true"></canvas>
+      <div class="connectText">
+        <h2 id="connectTitle">请先使用数据线连接到电脑</h2>
+        <p id="connectionState" aria-live="polite"></p>
+        <button id="pair">扫描 Mac 配对码</button>
+      </div>
+    </div>
+    <button class="next" id="learn">点击任意位置继续</button>
+  </section>
+  <section id="lesson" class="page" hidden>
+    <canvas id="hand" width="1" height="1" aria-hidden="true"></canvas>
+    <h2 id="lessonHeading">学习手势</h2>
+    <div id="caption" aria-live="polite"><h3 id="gesture"></h3><p id="directions"></p></div>
+  </section>
+  <div id="board"></div>
+  <button id="offlinePair" hidden>未连接 Mac<span>扫描 Mac 配对码</span></button>
+  <div id="keyHelp" hidden>轻点键盘右上角的黑色按键收起键盘</div>
+  <div id="indicator" aria-hidden="true"></div>
+  <canvas id="paper" hidden aria-hidden="true"></canvas>
+  <!-- support-start -->
+  <section class="page" id="support" hidden>
+    <div class="center supportCenter">
+      <h2 id="price"></h2>
+      <p id="subline">一次性买断，无需订阅</p>
+      <button id="purchase" aria-label="立即购买">
+        <span id="base"></span><span id="buyLabel">立即购买</span>
+        <span id="halo"></span><span id="ringA"></span><span id="ringB"></span>
+        <svg id="heart" viewBox="0 0 40 38" aria-hidden="true"><defs><linearGradient id="pink" x1="0" x2="0.8" y1="0" y2="1"><stop stop-color="#ff5c73"/><stop offset=".48" stop-color="#ff2d55"/><stop offset="1" stop-color="#ea0a3d"/></linearGradient></defs><path fill="url(#pink)" d="M20 36.1C17 35.8 0.7 24.3 0.7 12.9C0.7 1.1 14.3-2.8 20 6.7C25.7-2.8 39.3 1.1 39.3 12.9C39.3 24.3 23 35.8 20 36.1Z"/></svg>
+        <span id="thanks" aria-hidden="true"><span>感</span><span>谢</span><span>付</span><span>费</span><span>支</span><span>持</span></span>
+      </button>
+      <button id="why">既然已经开源为什么还要收费？</button>
+      <p id="message" role="status"></p>
+    </div>
+    <div class="supportBottom">
+      <button id="continue">点击任意位置继续</button>
+      <div id="footer"><button id="restore">恢复购买</button><span id="note">付费后不再弹出此页面</span><button data-link="source" id="build">免费自建 ↗</button></div>
+    </div>
+  </section>
+  <!-- support-end -->
+  <button id="help" aria-label="使用帮助与隐私政策" hidden><span>i</span></button>
+  <aside id="cover" hidden>
+    <article id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <header><strong id="sheetTitle"></strong><button id="done">完成</button></header>
+      <div id="aboutSupport" hidden>
+        <p>买测试设备要花钱，适配新系统、修复问题要花时间。只靠为爱发电，很难一直做下去。</p>
+        <!-- details-start -->
+        <p>如果你不想付费，也不想再看到这个页面，可以用已公开的源码自行构建。</p>
+        <!-- details-end -->
+        <button id="sourceAddress" data-link="source" role="link"></button>
+      </div>
+      <div id="aboutPad" hidden>
+        <h3>连接 Mac</h3>
+        <p>在 Mac 上打开多平台配套端，允许它使用辅助功能。用数据线连接手机，并在两端确认登记。也可以让两台设备连入同一局域网，扫描 Mac 显示的配对码。</p>
+        <button id="scanHelp">扫描 Mac 配对码</button>
+        <h3>使用触摸板和键盘</h3>
+        <p>单指滑动控制指针，轻点确认，双指滑动滚动。五指同时按住约半秒呼出键盘，轻点键盘右上角收起。</p>
+        <p>折叠屏展开后，键盘和触摸板各占一半。折叠后按手机布局使用。</p>
+        <button id="replay">重新学习手势</button>
+        <h3>隐私与支持</h3>
+        <p>手势与按键只传给已配对的 Mac。扫码只用于配对，配对凭据保存在本机。离开应用即停止发送触控操作。</p>
+        <button data-link="privacy">查看项目隐私政策 ↗</button>
+        <button data-link="issues">反馈问题 ↗</button>
+        <button data-link="source">前往 GitHub 项目 ↗</button>
+      </div>
+    </article>
+  </aside>
+  <div id="notice" role="status" hidden></div>
+</main>
+<script src="gestures.js"></script>
+<script src="keyboard.js"></script>
+<script src="motion.js"></script>
+<script src="support.js"></script>
+<script src="hand-data.js"></script>
+<script src="hand.js"></script>
+<script src="app.js"></script>
+</body></html>

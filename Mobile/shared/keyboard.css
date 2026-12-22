@@ -1,0 +1,85 @@
+/* All hit testing is centralized in the app's multi-touch dispatcher. */
+.pk-panel, .pk-guide {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  box-sizing: border-box;
+  visibility: hidden;
+}
+.pk-panel {
+  direction: ltr;
+  transform: translate3d(0, var(--pk-travel, -110%), 0);
+  transition: transform 270ms cubic-bezier(.45,0,.84,.40), visibility 0s 270ms;
+}
+.pk-panel.pk-shown {
+  visibility: visible;
+  transform: translate3d(0, 0, 0);
+  transition: transform 420ms cubic-bezier(.18,.80,.25,1), visibility 0s;
+}
+.pk-board {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+}
+.pk-board text {
+  font-family: -apple-system, BlinkMacSystemFont, "HarmonyOS Sans", Roboto, Arial, sans-serif;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
+}
+.pk-mask {
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+.pk-key.pk-down .pk-mask {
+  opacity: 1;
+  transition-duration: 45ms;
+}
+.pk-dismiss-face {
+  fill: #030303;
+  transition: fill 140ms ease-out;
+}
+.pk-hide-icon {
+  transform-origin: center;
+  transform-box: fill-box;
+  transition: transform 140ms ease-out;
+}
+.pk-down .pk-dismiss-face {
+  fill: #292929;
+  transition-duration: 50ms;
+}
+.pk-down .pk-hide-icon {
+  transform: scale(.91);
+  transition-duration: 50ms;
+}
+.pk-guide {
+  opacity: 0;
+  transition: opacity 270ms cubic-bezier(.45,0,.84,.40), visibility 0s 270ms;
+}
+.pk-guide.pk-shown {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 420ms cubic-bezier(.18,.80,.25,1), visibility 0s;
+}
+.pk-guide[data-mode="tablet"] { border: 1.5px solid rgba(255,255,255,.42); }
+.pk-guide[data-mode="stacked"],
+.pk-guide[data-mode="sideBySide"] { background: rgba(255,255,255,.30); }
+.pk-guide[data-mode="phone"] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pk-panel, .pk-guide {
+    transform: none;
+    opacity: 0;
+    transition: opacity 130ms ease-out, visibility 0s 130ms;
+  }
+  .pk-panel.pk-shown, .pk-guide.pk-shown {
+    transform: none;
+    opacity: 1;
+    transition: opacity 130ms ease-out, visibility 0s;
+  }
+}

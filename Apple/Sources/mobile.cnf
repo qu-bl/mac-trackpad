@@ -1,0 +1,13 @@
+[req]
+distinguished_name=dn
+prompt=no
+x509_extensions=server
+[dn]
+CN=bolinpad.local
+[server]
+subjectAltName=DNS:bolinpad.local
+keyUsage=critical,digitalSignature,keyCertSign
+extendedKeyUsage=serverAuth
+basicConstraints=critical,CA:true,pathlen:0
+subjectKeyIdentifier=hash
+authorityKeyIdentifier=keyid:always
