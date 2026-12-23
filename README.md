@@ -1,10 +1,18 @@
+<div align="center">
+
+<a href="https://qu-bl.github.io/mac-trackpad/"><img src="docs/assets/icon.png" alt="极简触控板" width="88"></a>
+
 # 极简触控板 · Mac Trackpad
 
 **[GPLv3 开源](LICENSE) · 可自行构建 · [美术素材保留全部权利](ARTWORK.md)**
 
-用 iPhone、iPad、Android 或鸿蒙设备控制 Mac，支持触控板手势和键盘输入。
+用 iPhone、iPad、Android 或鸿蒙设备控制 Mac。18 种手势，五指按住呼出键盘。
 
-[使用帮助](docs/support.md) · [隐私政策](docs/privacy.md) · [反馈问题](https://github.com/qu-bl/mac-trackpad/issues)
+**[访问官网，查看 3D 手势演示 →](https://qu-bl.github.io/mac-trackpad/)**
+
+[直接安装](#直接安装) · [自行构建](#自行构建) · [使用帮助](docs/support.md) · [隐私政策](docs/privacy.md) · [反馈问题](https://github.com/qu-bl/mac-trackpad/issues)
+
+</div>
 
 ## 直接安装
 
@@ -69,6 +77,8 @@ node Mobile/harmony/tests/store.mjs
 ## 官网维护
 
 官网位于 `docs/`，从仓库根目录运行 `python3 -m http.server --directory docs 8000` 可在本地预览。手势文案跟随移动端，修改后运行 `node Scripts/site.mjs --write`。发布前运行 `node Scripts/site.mjs` 检查手势顺序、页面链接与安装包。官网使用独立的展示图片与视频，不读取 App 手模。
+
+只在 `main` 分支修改官网。维护者将修改推送到 `main` 后可运行 `sh Scripts/publish-site.sh`。脚本比对远端分支，只把已提交的 `docs/` 目录发布到 `gh-pages`，内容相同时跳过。
 
 ## 源码和素材
 
