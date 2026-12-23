@@ -180,6 +180,22 @@ h1 span { white-space: nowrap }
 .mac-package small { color: var(--muted) }
 .availability { grid-column: 1 / -1; color: var(--muted); font-size: 12px; text-align: center; margin: clamp(10px, 2.5vh, 28px) -4px 0 }
 .availability span { margin-inline: 4px }
+.beta-link {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: baseline;
+  position: relative;
+  font-weight: 600;
+  color: var(--blue);
+  white-space: nowrap;
+}
+.beta-link svg { width: 1em; height: 1em; stroke-width: 2.25; margin-left: 1px }
+.beta-link::after { content: ""; position: absolute; inset: -7px -3px }
+.beta-link:hover { text-decoration: underline; text-underline-offset: 3px }
+@media (max-height: 715px) {
+  .beta-link::after { inset-block: -4px -7px }
+}
+
 /* Sheet content stays reachable independently of the fixed-height stage. */
 dialog {
   --pad: clamp(19px, 3vw, 32px);

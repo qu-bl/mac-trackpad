@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Android 封测报名 · 极简触控板</title>
+  <meta name="description" content="用手机上的 Google Play 账号加入极简触控板 Android 封闭测试。">
+  <link rel="icon" type="image/png" href="../assets/icon.png">
+  <style>
+    * { box-sizing: border-box }
+    body {
+      margin: 0 auto; width: min(100%, 548px);
+      padding: max(24px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom));
+      color: #1d1d1f; background: white;
+      font: 16px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    nav, a, .action { display: flex; align-items: center }
+    nav { justify-content: space-between }
+    nav a { min-height: 40px; font-size: 14px }
+    .brand { gap: 7px; font-weight: 600; color: inherit; font-size: 17px }
+    a { color: #06c; text-decoration: none }
+    a:hover { text-decoration: underline; text-underline-offset: 3px }
+    :focus-visible { outline: 3px solid #0071e3; outline-offset: 4px }
+    main { padding-top: clamp(34px, 8vh, 96px) }
+    h1, h2, p, ol { margin: 0 }
+    h1 { font-size: clamp(30px, 7.6vw, 44px); line-height: 1.18; font-weight: 650; letter-spacing: -.04em }
+    p { color: #646469; margin-top: 6px }
+    .lead { margin-top: 14px; font-size: 17px; text-wrap: pretty }
+    ol { list-style: none; padding: 0; counter-reset: step; margin-top: 16px }
+    li { counter-increment: step; padding: 26px 0 26px 44px; position: relative }
+    li + li, footer { border-top: 1px solid #e4e4e8 }
+    li::before {
+      content: counter(step); position: absolute; inset: 26px auto auto 0;
+      width: 29px; height: 29px; font-size: 15px; line-height: 29px; text-align: center;
+      font-weight: 600; color: #1d1d1f; background: #f2f2f5; border-radius: 50%;
+    }
+    h2 { font-size: 20px; line-height: 1.45; letter-spacing: -.02em; font-weight: 600 }
+    li p { font-size: 15px }
+    .action {
+      justify-content: center; gap: 8px; width: fit-content; padding: 10px 20px;
+      background: #0071e3; color: white; min-height: 44px; border-radius: 99px;
+      font-size: 15px; font-weight: 500; margin-top: 16px;
+    }
+    .action:hover { background: #0077ed; text-decoration: none }
+    .action:active { background: #06c }
+    footer { padding-top: 14px }
+    footer p { font-size: 13px; line-height: 1.65 }
+    @media (max-width: 410px) {
+      body { padding-inline: 19px }
+      li { padding-left: 38px }
+      .lead { font-size: 16px }
+      .action { width: 100% }
+    }
+    @media (max-height: 680px) {
+      main { padding-top: 22px }
+      ol { margin-top: 6px }
+      li { padding-block: 17px }
+      li::before { top: 17px }
+    }
+  </style>
+</head>
+<body>
+  <nav aria-label="官网">
+    <a href="../" class="brand"><img src="../assets/icon.png" alt="" width="28" height="28">极简触控板</a>
+    <a href="../#download">返回下载</a>
+  </nav>
+  <main>
+    <h1>加入 Android 封测</h1>
+    <p class="lead">本轮面向已获测试资格的 Google 账号。请在 Google Play 确认参加。</p>
+    <ol>
+      <li>
+        <h2>选择 Google 账号</h2>
+        <p>打开下方链接，选择手机上登录 Google Play 的账号。如果有多个账号，请切换到已获测试资格的那个。</p>
+        <a class="action" href="https://play.google.com/apps/testing/io.bolin.trackpadusb" target="_blank" rel="noopener noreferrer">前往 Google Play 报名 <span aria-hidden="true">↗</span></a>
+      </li>
+      <li>
+        <h2>确认参加并安装</h2>
+        <p>点「成为测试人员」，再从页面中的商店链接安装。请连续参与至少 14 天，试用后欢迎反馈。</p>
+      </li>
+    </ol>
+  </main>
+  <footer>
+    <p>看不到报名按钮？请先核对账号。目前暂未开放自助获取测试资格，官网不收集邮箱。请勿在公开评论区留下个人信息。</p>
+    <p>想先用起来？可<a style="display:inline" href="../#download">返回官网下载 APK</a>。直接安装 APK 不计入 Google Play 封测。</p>
+  </footer>
+</body>
+</html>
