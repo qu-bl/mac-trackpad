@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#ffffff">
   <title>极简触控板 · GPLv3 开源的 Mac 触控板和键盘</title>
   <meta name="description" content="手机、平板变成 Mac 触控板和键盘。18 种手势，首次插线，之后无线重连。iOS、Android、鸿蒙和 Mac 代码按 GPLv3 开源，可自行构建。">
   <meta property="og:title" content="极简触控板 · 手机变身 Mac 触控板">
@@ -12,35 +12,34 @@
   <link rel="icon" type="image/png" href="assets/icon.png">
   <link rel="apple-touch-icon" href="assets/icon.png">
   <link rel="preload" as="image" href="assets/0.jpg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=1f884d4d67">
   <script defer src="lessons.js"></script>
-  <script defer src="site.js"></script>
+  <script defer src="site.js?v=33a9e9a9e3"></script>
 </head>
 <body id="top">
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
-    <!-- Knock out the black background without making the hand itself translucent. -->
+    <!-- Remove the black backdrop from the original gesture videos. -->
     <filter id="key" color-interpolation-filters="sRGB">
       <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  1.9 -.36 -.25 0 -.018"/>
     </filter>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
     <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
-    <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M6 8v8m12-7c0 6-10 2-12 7"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M4 17v3h16v-3"/></symbol>
     <symbol id="tiles" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
     <symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   </svg>
   <main>
     <header>
-      <a class="brand" href="#top"><img src="assets/icon.png" width="40" height="40" alt="">极简触控板</a>
+      <a class="brand" href="#top"><img src="assets/icon.png" width="32" height="32" alt="">极简触控板</a>
       <a class="guide" href="https://github.com/qu-bl/mac-trackpad/blob/main/docs/support.md" aria-haspopup="dialog">连接指南</a>
-      <a class="source" id="source" href="https://github.com/qu-bl/mac-trackpad" aria-label="源代码按 GPLv3 开源，前往 GitHub"><svg aria-hidden="true"><use href="#branch"/></svg>GPLv3 开源<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      <a class="source" id="source" href="https://github.com/qu-bl/mac-trackpad" aria-label="源代码按 GPLv3 开源，前往 GitHub">GPLv3 开源<svg aria-hidden="true"><use href="#arrow"/></svg></a>
     </header>
 
     <section class="showcase" aria-label="手势演示" aria-roledescription="轮播">
       <div class="intro">
         <h1>手机变身<span> Mac 触控板</span></h1>
         <div class="lines">
-          <p class="lit">妙控板手势，1:1 复刻</p>
+          <p class="lit">1:1 复刻妙控板手势</p>
           <p>全黑设计，保护屏幕</p>
           <p>代码开源，自由构建</p>
           <p>无广告，无需注册</p>
@@ -65,7 +64,6 @@
         <button class="caption" aria-haspopup="dialog" aria-describedby="instruction"><svg aria-hidden="true"><use href="#tiles"/></svg><span>单指移动</span></button>
         <span class="sr" id="instruction"></span>
         <button class="next" aria-label="下一个手势"><svg aria-hidden="true"><use href="#next"/></svg></button>
-        <div class="progress" aria-hidden="true"></div>
       </div>
     </div>
     <section id="download" aria-label="下载与构建">
@@ -75,24 +73,24 @@
           <div class="platform" role="group" aria-label="iOS 与 iPadOS">
             <strong>iOS<span> / iPadOS</span></strong>
             <a class="store" href="https://apps.apple.com/app/id6850159051" title="App Store 尚未开放下载" aria-label="前往 App Store，目前尚未开放下载">
-              <img src="assets/app-store.png" alt="" width="22" height="22">
-              App Store<svg aria-hidden="true"><use href="#arrow"/></svg>
+              <img src="assets/app-store.png" alt="" width="16" height="16">
+              App Store
             </a>
             <a href="https://github.com/qu-bl/mac-trackpad#自行构建" title="iPhone 和 iPad · iOS 或 iPadOS 17.0+">自行构建<svg aria-hidden="true"><use href="#arrow"/></svg></a>
           </div>
           <div class="platform" role="group" aria-label="Android">
             <strong>Android</strong>
             <a class="store" href="https://play.google.com/apps/testing/io.bolin.trackpadusb" title="仅限已获资格的 Google Play 封闭测试账号" aria-label="前往 Google Play 封闭测试">
-              <img src="assets/google-play.svg" alt="" width="24" height="24">
-              Google Play<svg aria-hidden="true"><use href="#arrow"/></svg>
+              <img src="assets/google-play.svg" alt="" width="17" height="17">
+              Google Play
             </a>
             <a href="https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-133.apk" title="Android 8.0+ · 蓝牙需 Android 12+">下载 APK<svg aria-hidden="true"><use href="#down"/></svg></a>
           </div>
           <div class="platform" role="group" aria-label="鸿蒙">
             <strong>鸿蒙</strong>
             <a class="store" href="https://appgallery.huawei.com/app/detail?id=io.bolin.minimaltrackpad" title="请在鸿蒙设备上查看，公开下载待确认" aria-label="前往华为应用市场，公开下载待确认">
-              <img src="assets/appgallery.png" alt="" width="24" height="24">
-              <span>华为</span>应用市场<svg aria-hidden="true"><use href="#arrow"/></svg>
+              <img src="assets/appgallery.png" alt="" width="17" height="17">
+              <span>华为</span>应用市场
             </a>
             <a href="https://github.com/qu-bl/mac-trackpad/tree/main/Mobile/harmony#readme" title="HarmonyOS NEXT">自行构建<svg aria-hidden="true"><use href="#arrow"/></svg></a>
           </div>
@@ -103,8 +101,8 @@
         <div class="links">
           <a class="mac-package" href="downloads/TouchMac-0.1.96-90.dmg" download="TouchMac-0.1.96-90.dmg" title="macOS 26.6+ · Apple 芯片与 Intel">
             <strong>macOS</strong>
-            <svg aria-hidden="true"><use href="#down"/></svg>
-            <span>下载 DMG</span>
+            <span><svg aria-hidden="true"><use href="#down"/></svg>下载 DMG</span>
+            <small>macOS 26.6+</small>
           </a>
         </div>
       </div>
