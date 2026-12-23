@@ -126,6 +126,7 @@
 			buildPhases = (
 				000000000000000000000016 /* Sources */,
 				000000000000000000000054 /* Resources */,
+				B12200000000000000000008 /* Mac panel artwork */,
                 B12200000000000000000007 /* Mobile USB */,
 			);
 			buildRules = (
@@ -201,6 +202,18 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		B12200000000000000000008 /* Mac panel artwork */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ("$(SRCROOT)/HostTools/panel-artwork.sh",);
+			name = "Mac panel artwork";
+			outputPaths = ();
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\n/bin/sh \"$SRCROOT/HostTools/panel-artwork.sh\"\n";
+		};
         B12200000000000000000007 /* Mobile USB */ = {
             isa = PBXShellScriptBuildPhase;
             buildActionMask = 2147483647;

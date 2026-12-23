@@ -6,7 +6,7 @@
 
 ## 构建
 
-1. 保留相邻的 `shared` 目录，在 `harmony` 目录执行 `python3 sync.py`。它复制本地页面、18 个教学动作与 OK 手势共用的模型、渲染脚本和启动图。桌面图标使用 AppScope 中的 1024 × 1024 分层资源，前景沿用原版小手，背景由银色底座和白色触摸面组成。`python3 sync.py --check` 会逐文件比对。
+1. 保留相邻的 `shared` 目录，在 `harmony` 目录执行 `python3 sync.py`。它复制本地页面、18 个教学动作与 OK 手势共用的模型、渲染脚本和启动图。桌面图标使用 AppScope 中的 1024 × 1024 分层资源，自建版默认使用程序生成的占位图标。`python3 sync.py --check` 会逐文件比对。
 2. 用 DevEco Studio 打开 `harmony`，目标 SDK 为 HarmonyOS 6.1.1（API 24），最低为 5.0.2（API 14）。运行真机前在工程签名设置中绑定自己的调试证书和设备。
 3. 也可运行 `./build.sh`。macOS 下可将 `DEVECO_HOME` 设为 DevEco Studio 应用包内的 `Contents` 路径，或将 `COMMANDLINE_TOOL_DIR` 设为华为命令行套件的根目录。脚本会同步资源、安装工程依赖并执行 `assembleHap`。编译结果位于 `entry/build`。默认编译未签名包。不要复制或提交 .sign 目录、证书或签名口令。
 

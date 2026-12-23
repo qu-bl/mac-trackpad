@@ -1782,10 +1782,13 @@ private struct ControllerManager:View {
                 }
             }
             HStack(spacing:3) {
-                Text("手机或平板还没有安装？").foregroundStyle(MacPanelText.secondary)
+                Spacer(minLength:0)
+                if ControllerPlatform.allCases.allSatisfy({ model.trustedController($0) == nil }) {
+                    Text("手机或平板还没有安装？").foregroundStyle(MacPanelText.secondary)
+                }
                 Link("前往下载",destination:Self.downloadPage)
                     .foregroundStyle(MacPanelText.link)
-                    .help("打开手机和平板的下载与安装说明")
+                    .help("手机或平板还没有安装？打开下载与安装说明")
             }
             .font(.system(size:11))
             .frame(height:16,alignment:.leading)

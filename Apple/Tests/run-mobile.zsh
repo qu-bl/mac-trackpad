@@ -13,3 +13,13 @@ swiftc -parse-as-library Sources/{Wire,Wireless}.swift Tests/RoutingSmoke.swift 
 swiftc Sources/InputArbiter.swift Tests/Unified/main.swift -o "$tmp/arbiter"
 "$tmp/arbiter"
 python3 -B Tests/replay-keyboard.py
+swiftc Sources/{RemoteKeyboard,Wire,MobileFrames}.swift Tests/Frames/main.swift -o "$tmp/frames"
+"$tmp/frames"
+sh Tests/panel-artwork.sh
+swiftc Sources/{Wire,RemoteKeyboard}.swift Tests/Keyboard/main.swift -o "$tmp/keyboard"
+"$tmp/keyboard"
+if [[ -d Artwork/KeyboardReference ]]; then
+    cp Artwork/KeyboardReference/AppleMagicKeyboard-MXCK3.png "$tmp/"
+    swiftc -parse-as-library -D PAD_MULTIPLATFORM Sources/RemoteKeyboard.swift Tests/Keyboard/Masks.swift -o "$tmp/masks"
+    "$tmp/masks"
+fi

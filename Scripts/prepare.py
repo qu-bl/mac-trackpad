@@ -186,6 +186,8 @@ def build():
         buf.extend(pack('f',scales)+pack(bits,quantized))
     return "window.PadPoseData='"+base64.b64encode(buf).decode('ascii')+"';\n"
 if __name__=='__main__':
+    from build_icons import ensure_icons
+    ensure_icons(ROOT)
     body=build()
     for folder in ('Apple/Artwork/GestureHand','Mobile/shared'):
         (ROOT/folder/'hand-data.js').write_text(body)

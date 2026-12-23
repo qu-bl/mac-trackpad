@@ -1,5 +1,7 @@
 # 极简触控板 · Mac Trackpad
 
+**[GPLv3 开源](LICENSE) · 可自行构建 · [美术素材保留全部权利](ARTWORK.md)**
+
 用 iPhone、iPad、Android 或鸿蒙设备控制 Mac，支持触控板手势和键盘输入。
 
 [使用帮助](docs/support.md) · [隐私政策](docs/privacy.md) · [反馈问题](https://github.com/qu-bl/mac-trackpad/issues)
@@ -26,7 +28,7 @@
 
 ## 自行构建
 
-在 Mac 上克隆仓库并生成 3D 手势资源。此步骤仅使用 Python 3.9 或更新版本的标准库，可离线完成。
+在 Mac 上克隆仓库并生成自建版图标和 3D 手势资源。此步骤仅使用 Python 3.9 或更新版本的标准库，可离线完成。
 
 ```sh
 git clone https://github.com/qu-bl/mac-trackpad.git
@@ -42,11 +44,19 @@ open Apple/TouchPadTrial.xcodeproj
 5. **鸿蒙** 执行 `python3 Mobile/harmony/sync.py`，再用 DevEco Studio 打开 `Mobile/harmony` 并配置自己的签名。默认关闭商店接入，免费使用且免提醒。
 6. **安卓与鸿蒙配对** 请使用支持 USB 配件模式的设备和可传输数据的线缆。升级到有线信任版本后需重新插线登记一次。不要公开凭据或签名文件。
 
+### Mac 面板资源
+
+自建版默认使用代码绘制的面板。如有可用的实物图，可在本机 `Apple/Artwork/KeyboardReference/` 放入 `AppleMagicKeyboard-MXCK3.png` 和 `AppleMagicTrackpad-MXK93.png`，也可用 Xcode 构建设置 `TOUCHMAC_PANEL_ARTWORK_DIR` 指定目录。两张图均应为 1200 × 1200 的 PNG，裁切位置应与 `RemoteKeyboard.swift` 一致。该本地目录不提交到 Git。
+
+使用原应用标识打包时，构建会在签名前核验整组图片的校验值。缺图或版本不符会中止构建。Mac 面板与连接逻辑共用同一个 TouchMac 目标。
+
 ## 验证
 
 在仓库根目录先执行上面的资源生成命令，再用 Node.js 22.13 或更新版本运行以下检查。
 
 ```sh
+zsh Apple/Tests/run-mobile.zsh
+node Scripts/site.mjs
 node Mobile/tests/guide.cjs
 node Mobile/tests/gestures.cjs
 node Mobile/tests/keyboard.cjs
@@ -56,10 +66,16 @@ node Mobile/harmony/tests/bridge.mjs
 node Mobile/harmony/tests/store.mjs
 ```
 
+## 官网维护
+
+官网位于 `docs/`，从仓库根目录运行 `python3 -m http.server --directory docs 8000` 可在本地预览。手势文案跟随移动端，修改后运行 `node Scripts/site.mjs --write`。发布前运行 `node Scripts/site.mjs` 检查手势顺序、页面链接与安装包。官网使用独立的展示图片与视频，不读取 App 手模。
+
 ## 源码和素材
 
-自建版使用可离线生成的 3D 手模和代码绘制的键盘。发行版采用授权手模制作的动画，手势逻辑一致，外观有差异。仓库不含第三方原始手模、产品参考照片、签名私钥和个人配对信息。
+自建版离线生成独立的占位图标和示例 3D 手模，使用代码绘制的键盘。发行版采用授权手模制作的动画，手势逻辑一致，外观有差异。仓库不含第三方原始手模、产品参考照片、签名私钥和个人配对信息。
 
-构建源码已公开。代码许可证尚未选定，项目未因此授予再分发权。GitHub 标志仍遵循 GitHub 自己的使用规范，见[GitHub 标志使用声明](Mobile/shared/GitHubLogo-Notice.txt)。
+本项目自有代码按 [GNU GPL 第 3 版](LICENSE)（`GPL-3.0-only`）开源。可以查看、修改和自行构建。对外分发受该许可约束的修改版时，须按 GPLv3 授权，并按许可要求提供对应源码。
+
+**只开放代码，不授权复用官方美术素材。** 图标、手模、动画、图片、视频和品牌不随代码授权。未经许可不得提取、复用或再分发。详见[美术素材与品牌](ARTWORK.md)。
 
 反馈问题时，请注明应用版本、系统版本、连接方式和复现步骤。反馈公开可见，请勿附上设备标识、配对凭据、输入内容或购买收据。

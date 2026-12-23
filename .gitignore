@@ -1,4 +1,5 @@
 # Local artifacts and signing data
+/Apple/Artwork/KeyboardReference/
 .DS_Store
 DerivedData/
 .build/
@@ -41,3 +42,25 @@ Mobile/harmony/entry/src/main/resources/base/media/launch_icon.png
 *.apks
 !downloads/MinimalTrackpad-1.0-133.apk
 *.app
+
+# Official icon projects stay local. prepare.py makes unbranded build icons.
+/Apple/Artwork/MacAppIcon.icon/
+/Apple/Artwork/MacTestTrackpad.icon/
+/Mobile/shared/icon.png
+/Mobile/harmony/AppScope/resources/base/media/trackpad_base.png
+/Mobile/harmony/AppScope/resources/base/media/trackpad_hand.png
+# Never publish source meshes, baked animation tracks or signing projects.
+*.glb
+*.gltf
+*.blend
+*.blend[0-9]*
+*.usdz
+*.fbx
+*.obj
+*.dae
+*.abc
+*.usd
+*.usdc
+*.usda
+*.stl
+poses.bin
