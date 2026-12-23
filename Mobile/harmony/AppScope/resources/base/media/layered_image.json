@@ -1,6 +1,0 @@
-{
-  "layered-image": {
-    "background": "$media:trackpad_base",
-    "foreground": "$media:trackpad_hand"
-  }
-}
