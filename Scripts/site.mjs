@@ -25,20 +25,47 @@ for (const i of manifest.keys()) {
 const files = readdirSync('docs/assets');
 assert.equal(files.length, 2 * manifest.length + 1);
 assert.ok(files.includes('icon.png'));
-const packages = read('downloads/SHA256SUMS.txt').trim().split('\n');
-assert.equal(packages.length,2);
-for (const entry of packages) {
+const stores = [
+  'https://apps.apple.com/app/id6850159051',
+  'https://play.google.com/apps/testing/io.bolin.trackpadusb',
+  'https://appgallery.huawei.com/app/detail?id=io.bolin.minimaltrackpad'
+];
+const platforms = [...site.matchAll(/<div class="platform"[^>]*>([\s\S]*?)<\/div>/g)];
+assert.equal(platforms.length, stores.length);
+const alternatives = ['#自行构建', '.apk', '/Mobile/harmony#readme'];
+for (const [i, [, group]] of platforms.entries()) {
+  const links = [...group.matchAll(/<a [^>]*href="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(links.length, 2);
+  assert.equal(links[0], stores[i]);
+  assert.ok(links[1].endsWith(alternatives[i]));
+}
+// Previously released clients still use the ZIP. The website serves its own DMG.
+const originals = read('downloads/SHA256SUMS.txt').trim().split('\n');
+assert.equal(originals.length,2);
+for (const entry of originals) {
   const [hash,name] = entry.split(/\s+/);
   assert.equal(createHash('sha256').update(readFileSync('downloads/'+name)).digest('hex'),hash);
-  for (const page of [site,read('README.md'),read('docs/support.md')]) {
-    assert.ok(page.includes('https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/'+name),name);
-  }
+  assert.ok(read('README.md').includes('https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/'+name),name);
+}
+const packages = read('docs/downloads/SHA256SUMS.txt').trim().split('\n');
+assert.equal(packages.length,2);
+assert.ok(packages.some(line=>line.endsWith('.dmg')) && packages.some(line=>line.endsWith('.apk')));
+assert.ok(!site.includes('.zip'), 'Only link to the Mac disk image');
+for (const entry of packages) {
+  const [hash,name] = entry.split(/\s+/);
+  const mac = name.endsWith('.dmg');
+  const file = 'downloads/' + name;
+  const link = mac ? file : 'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/' + file;
+  const source = mac ? 'docs/' + file : file;
+  assert.equal(createHash('sha256').update(readFileSync(source)).digest('hex'),hash);
+  assert.ok(site.includes('href="'+link+'"'), name);
+  assert.ok(read('docs/support.md').includes(mac ? 'https://qu-bl.github.io/mac-trackpad/'+file : link), name);
 }
 for(const [,link] of site.matchAll(/(?:href|src)="([^"]+)"/g)){
   if (link.startsWith('#')) assert.ok(site.includes('id="'+link.slice(1)+'"'), link);
-  if (/^(assets\/|style\.css|\w+\.js)/.test(link)) assert.ok(existsSync('docs/'+link),link);
+  if (/^(assets\/|downloads\/|style\.css|\w+\.js)/.test(link)) assert.ok(existsSync('docs/'+link),link);
   const path=link.match(/^https:\/\/github.com\/qu-bl\/mac-trackpad\/(blob|tree)\/main\/([^#]+)/)?.[2];
   if(path) assert.ok(existsSync(path),path);
 }
 assert.ok(readdirSync('docs/assets').every(file=>/^(icon\.png|\d+\.(jpg|mp4))$/.test(file)), 'Unexpected artwork or original files');
-console.log('Verified '+manifest.length+' lessons, posters, videos, links and both package checksums.');
+console.log('Verified '+manifest.length+' lessons, posters, videos, three store links and both website downloads.');

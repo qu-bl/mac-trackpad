@@ -72,29 +72,34 @@
       <div class="platforms" role="group" aria-labelledby="client">
         <h2 id="client">主控端</h2>
         <div class="links">
-          <a href="https://github.com/qu-bl/mac-trackpad#自行构建" title="iPhone 和 iPad · iOS 或 iPadOS 17.0+">
+          <div class="platform" role="group" aria-label="iOS 与 iPadOS">
             <strong>iOS<span> / iPadOS</span></strong>
-            <small>自行构建<svg aria-hidden="true"><use href="#arrow"/></svg></small>
-          </a>
-          <a href="https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-133.apk" title="Android 8.0+ · 蓝牙需 Android 12+">
+            <a class="store" href="https://apps.apple.com/app/id6850159051" title="App Store 尚未开放下载" aria-label="前往 App Store，目前尚未开放下载">App Store<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            <a href="https://github.com/qu-bl/mac-trackpad#自行构建" title="iPhone 和 iPad · iOS 或 iPadOS 17.0+">自行构建<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          </div>
+          <div class="platform" role="group" aria-label="Android">
             <strong>Android</strong>
-            <small>下载 APK<svg aria-hidden="true"><use href="#down"/></svg></small>
-          </a>
-          <a href="https://github.com/qu-bl/mac-trackpad/tree/main/Mobile/harmony#readme" title="HarmonyOS NEXT">
+            <a class="store" href="https://play.google.com/apps/testing/io.bolin.trackpadusb" title="仅限已获资格的 Google Play 封闭测试账号" aria-label="前往 Google Play 封闭测试">Google Play<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            <a href="https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-133.apk" title="Android 8.0+ · 蓝牙需 Android 12+">下载 APK<svg aria-hidden="true"><use href="#down"/></svg></a>
+          </div>
+          <div class="platform" role="group" aria-label="鸿蒙">
             <strong>鸿蒙</strong>
-            <small>自行构建<svg aria-hidden="true"><use href="#arrow"/></svg></small>
-          </a>
+            <a class="store" href="https://appgallery.huawei.com/app/detail?id=io.bolin.minimaltrackpad" title="请在鸿蒙设备上查看，公开下载待确认" aria-label="前往华为应用市场，公开下载待确认"><span>华为</span>应用市场<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            <a href="https://github.com/qu-bl/mac-trackpad/tree/main/Mobile/harmony#readme" title="HarmonyOS NEXT">自行构建<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+          </div>
         </div>
       </div>
       <div class="platforms" role="group" aria-labelledby="host">
         <h2 id="host">被控端</h2>
         <div class="links">
-          <a href="https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip" title="macOS 26.6+ · Apple 芯片与 Intel">
+          <a class="mac-package" href="downloads/TouchMac-0.1.96-90.dmg" download="TouchMac-0.1.96-90.dmg" title="macOS 26.6+ · Apple 芯片与 Intel">
             <strong>macOS</strong>
-            <small>下载 ZIP<svg aria-hidden="true"><use href="#down"/></svg></small>
+            <svg aria-hidden="true"><use href="#down"/></svg>
+            <span>下载 DMG</span>
           </a>
         </div>
       </div>
+      <p class="availability">App Store 暂未开放<span> · </span>Google Play 仅限封测<span> · </span>华为上架待确认</p>
     </section>
   </main>
 
@@ -112,14 +117,14 @@
       <button class="close" aria-label="关闭"><svg aria-hidden="true"><use href="#cross"/></svg></button>
     </div>
     <div class="steps">
-      <p>在手机或平板上安装主控端，在 Mac 上打开被控端，按提示授予辅助功能权限。</p>
+      <p>在手机或平板上安装主控端。Mac 上打开 DMG，把 TouchMac 拖入「应用程序」，启动后按提示授予辅助功能权限。</p>
       <p>首次用数据线接入，解锁并信任设备，再从 Mac 菜单栏核对并登记。之后可用同一局域网或蓝牙重连。</p>
       <p>支持 iOS 和 iPadOS 17+、Android 8+、HarmonyOS NEXT，以及 macOS 26.6+ 的 Apple 芯片和 Intel 机型。</p>
       <p>Android 蓝牙连接需 12+。Android 和鸿蒙通过局域网连接时，Mac 需安装 Python 3。</p>
       <a href="https://github.com/qu-bl/mac-trackpad/blob/main/docs/support.md">使用帮助 ↗</a>
     </div>
     <footer>
-      <a href="https://github.com/qu-bl/mac-trackpad/blob/main/downloads/SHA256SUMS.txt">校验安装包</a>
+      <a href="downloads/SHA256SUMS.txt">校验安装包</a>
       <a href="https://github.com/qu-bl/mac-trackpad/blob/main/docs/privacy.md">隐私政策</a>
       <a href="https://github.com/qu-bl/mac-trackpad/issues">反馈问题</a>
       <p><a href="https://github.com/qu-bl/mac-trackpad/blob/main/LICENSE">代码按 GPLv3 开源</a> · <a href="https://github.com/qu-bl/mac-trackpad/blob/main/ARTWORK.md">美术素材未经许可不得复用</a></p>
