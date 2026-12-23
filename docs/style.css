@@ -230,10 +230,12 @@ h1 span { white-space: nowrap }
   white-space: nowrap;
 }
 .platform a { width: calc(100% - 12px); min-height: 30px; border-radius: 11px }
-.platform a.store { color: #f4e5e6; font-weight: 500 }
+.platform a.store { color: #fafafa; font-weight: 550; min-height: 36px }
+.store img { display: block; flex: none; margin-right: 7px }
 .platform svg { width: 13px; height: 13px; margin-left: 3px; stroke-width: 2 }
+.store svg { color: #aaa9b7 }
 .mac-package { border-radius: inherit; color: #fff; background: linear-gradient(142deg, #ffffff08, #bfb8fb0d) }
-.mac-package svg { width: 20px; height: 20px; margin: 5px 0; color: #efefff }
+.mac-package svg { width: 22px; height: 22px; margin: auto 0; color: #efefff }
 .mac-package > span { min-height: 30px; color: #eeeefa }
 .availability { grid-column: 1 / -1; color: #aaa9b7; font-size: 12px; text-align: center; margin: 11px -4px 0 }
 .availability span { margin-inline: 3px }
@@ -297,7 +299,7 @@ footer p { width: 100% }
   .brand img { width: 31px; height: 31px }
   .guide { font-size: 13px }
   .source { font-size: 13px; height: 34px; padding: 0 12px; gap: 3px }
-  .source svg:first-child, .links strong span, .store span { display: none }
+  .source svg:first-child, .links strong span { display: none }
   .source svg:last-child { margin-left: 0 }
   .switcher { width: min(76vw, 270px) }
   .caption { font-size: 16px }
@@ -311,8 +313,6 @@ footer p { width: 100% }
   .platform a, .mac-package > span { font-size: 12px; min-height: 35px }
   .platform a { width: 100% }
   .platform svg { width: 12px; height: 12px; margin-left: 1px }
-  .platform:nth-child(2) .store svg { display: none }
-  .mac-package svg { margin: 7.5px 0 }
   .availability { font-size: 11px; margin-inline: -10px }
   .availability span { margin: 0 }
   .library { --pad: 14px }
@@ -346,7 +346,7 @@ footer p { width: 100% }
   #download { margin-top: 2vh }
   .platform, .mac-package { padding: 7px 0 4px }
   .platform a, .mac-package > span { min-height: 26px }
-  .mac-package svg { margin: 3px 0 }
+  .platform a.store { min-height: 30px }
   .availability { margin-top: 7px }
   .links strong { font-size: 16px }
   .platforms h2 { margin-bottom: 5px }
@@ -379,11 +379,16 @@ footer p { width: 100% }
   #download { grid-area: 3 / 1; margin: 0; column-gap: 9px }
   .platforms h2 { font-size: 12px; gap: 6px; margin-inline: 0 }
   .links { border-radius: 15px }
-  .links strong span, .store span, .store svg { display: none }
+  .links strong span { display: none }
   .platform svg { width: 12px; height: 12px; margin-left: 2px }
   .platform a { width: 100% }
   .availability { font-size: 10px; margin-inline: -8px }
   .availability span { margin: 0 }
+}
+@media (max-width: 660px), (max-height: 540px) {
+  .platform a.store { flex-direction: column; gap: 3px; min-height: 52px }
+  .store img { margin-right: 0 }
+  .store span, .store svg { display: none }
 }
 @media (max-height: 370px) and (min-width: 620px) {
   .intro { margin: 0 }

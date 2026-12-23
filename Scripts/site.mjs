@@ -23,7 +23,8 @@ for (const i of manifest.keys()) {
   }
 }
 const files = readdirSync('docs/assets');
-assert.equal(files.length, 2 * manifest.length + 1);
+const storeIcons = ['app-store.png', 'google-play.svg', 'appgallery.png'];
+assert.equal(files.length, 2 * manifest.length + 1 + storeIcons.length);
 assert.ok(files.includes('icon.png'));
 const stores = [
   'https://apps.apple.com/app/id6850159051',
@@ -37,6 +38,8 @@ for (const [i, [, group]] of platforms.entries()) {
   const links = [...group.matchAll(/<a [^>]*href="([^"]+)"/g)].map(m => m[1]);
   assert.equal(links.length, 2);
   assert.equal(links[0], stores[i]);
+  const icon = group.match(/<a class="store"[^>]*>\s*<img src="assets\/([^"]+)"/);
+  assert.equal(icon?.[1], storeIcons[i], 'Check the icon for ' + stores[i]);
   assert.ok(links[1].endsWith(alternatives[i]));
 }
 // Previously released clients still use the ZIP. The website serves its own DMG.
@@ -67,5 +70,5 @@ for(const [,link] of site.matchAll(/(?:href|src)="([^"]+)"/g)){
   const path=link.match(/^https:\/\/github.com\/qu-bl\/mac-trackpad\/(blob|tree)\/main\/([^#]+)/)?.[2];
   if(path) assert.ok(existsSync(path),path);
 }
-assert.ok(readdirSync('docs/assets').every(file=>/^(icon\.png|\d+\.(jpg|mp4))$/.test(file)), 'Unexpected artwork or original files');
+assert.ok(files.every(file=>storeIcons.includes(file) || /^(icon\.png|\d+\.(jpg|mp4))$/.test(file)), 'Unexpected artwork or original files');
 console.log('Verified '+manifest.length+' lessons, posters, videos, three store links and both website downloads.');
