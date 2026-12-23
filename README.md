@@ -22,7 +22,7 @@
 - **Mac** 支持 Apple 芯片和 Intel，需 macOS 26.6 或更新版本。已使用 Developer ID 签名并通过 Apple 公证。解压后把 TouchMac 拖入「应用程序」，启动并授予辅助功能权限。
 - **连接** 首次使用请用数据线连接，在 Mac 菜单栏核对并登记设备。拔线后可自动通过同一局域网或蓝牙重连。Android 8 至 11 支持有线和局域网。Android 和鸿蒙的局域网接收需要 Mac 的 /usr/bin/python3。
 
-[Google Play 封闭测试报名](https://qu-bl.github.io/mac-trackpad/beta/) 仅限已获得测试资格的 Google 账号。请使用该账号在网页上选择加入，再从 Google Play 安装。通过 APK 直装不会自动报名。
+[Google Play 封闭测试报名](https://qu-bl.github.io/mac-trackpad/beta/) · 用同一 Google 账号加入测试群组，再到 Google Play 确认参加。已有资格可直接确认。新群组的资格在 Google 审核通过后生效。仅加群或直装 APK 不计入封测。
 
 ## 源码目录
 

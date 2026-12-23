@@ -53,12 +53,11 @@ for (const [i, [, group]] of platforms.entries()) {
 const beta = read('docs/beta/index.html');
 assert.ok(site.includes('href="beta/"'));
 assert.ok(read('README.md').includes('https://qu-bl.github.io/mac-trackpad/beta/'));
-assert.ok(beta.includes('href="'+stores[1]+'"'));
+const testGroup = 'https://groups.google.com/g/qu-bl-trackpad-android';
+const signupLinks = [...beta.matchAll(/<a [^>]*href="(https?:[^"]+)"/g)].map(m => m[1]);
+assert.deepEqual(signupLinks, [testGroup, stores[1]]);
 assert.ok(beta.includes('href="../#download"') && site.includes('id="download"'));
 assert.doesNotMatch(beta, /GROUP_URL_PENDING|<input|<form|<script/i);
-for (const [,url] of beta.matchAll(/href="(https?:[^"]+)"/g)) {
-  assert.ok(url===stores[1] || /^https:\/\/groups\.google\.com\/g\/[a-z0-9-]+\/?$/.test(url), url);
-}
 // Previously released clients still use the ZIP. The website serves its own DMG.
 const originals = read('downloads/SHA256SUMS.txt').trim().split('\n');
 assert.equal(originals.length,2);
