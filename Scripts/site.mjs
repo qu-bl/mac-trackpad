@@ -8,7 +8,14 @@ import { createRequire } from 'node:module';
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const {lessons} = createRequire(import.meta.url)('../Mobile/shared/gestures.js');
 const read = path => readFileSync(path, 'utf8');
-const site = read('docs/index.html');
+// Refresh both cache keys together so a new page never relies on a cached, older DOM structure.
+const html = read('docs/index.html');
+const site = html.replace(/"(style\.css|site\.js)(?:\?v=[a-f0-9]+)?"/g, (_,file) => {
+  const revision = createHash('sha256').update(readFileSync('docs/'+file)).digest('hex').slice(0,10);
+  return '"'+file+'?v='+revision+'"';
+});
+if (process.argv.includes('--write') && site!==html) writeFileSync('docs/index.html',site);
+assert.equal(read('docs/index.html'),site, 'Run node Scripts/site.mjs --write');
 const manifest = lessons.map(({id,title,detail}) => ({id,title,detail:detail.replace('；','，')}));
 const ids = 'move click doubleClick scroll secondaryClick smartZoom zoom rotate page notifications drag lookup mission appExpose spaces desktop apps keyboard';
 assert.equal(manifest.map(x=>x.id).join(' '), ids, 'Recheck the render order against the app before updating the site');
@@ -66,7 +73,9 @@ for (const entry of packages) {
 }
 for(const [,link] of site.matchAll(/(?:href|src)="([^"]+)"/g)){
   if (link.startsWith('#')) assert.ok(site.includes('id="'+link.slice(1)+'"'), link);
-  if (/^(assets\/|downloads\/|style\.css|\w+\.js)/.test(link)) assert.ok(existsSync('docs/'+link),link);
+  if (/^(assets\/|downloads\/|style\.css|\w+\.js)/.test(link)) {
+    assert.ok(existsSync('docs/'+link.split('?')[0]),link);
+  }
   const path=link.match(/^https:\/\/github.com\/qu-bl\/mac-trackpad\/(blob|tree)\/main\/([^#]+)/)?.[2];
   if(path) assert.ok(existsSync(path),path);
 }

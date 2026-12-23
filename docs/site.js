@@ -3,7 +3,6 @@
   const $ = selector => document.querySelector(selector);
   const stage = $('.stage'), gallery = $('.gallery'), library = $('.library');
   const guide = $('#connect'), lines = document.querySelectorAll('.lines p');
-  const dots = lessons.map(() => $('.progress').appendChild(document.createElement('i')));
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const allowAutoplay = () => !reduced.matches && !navigator.connection?.saveData;
   const wrap = index => (index + lessons.length) % lessons.length;
@@ -19,7 +18,6 @@
     $('.caption').title = item.detail;
     $('.caption').setAttribute('aria-label', item.title + '，第 ' + (current + 1) + ' 个手势，查看全部手势');
     $('#instruction').textContent = item.detail;
-    dots.forEach((dot, i) => dot.classList.toggle('current', i === current));
   }
 
   // Each clip plays twice. Warm only the next still, never download the whole reel up front.
