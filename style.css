@@ -129,6 +129,18 @@ h1 span { white-space: nowrap }
 .frame video { opacity: 0 }
 .frame.ready video { opacity: 1 }
 .frame.ready img { visibility: hidden }
+/* Mirror the same decoded hand so both sets of five fingertips land together. */
+.frame.two-hands img, .frame.two-hands video {
+  width: 50%;
+  left: 50%;
+  -webkit-box-reflect: left;
+}
+@supports not (-webkit-box-reflect: left) {
+  .frame.two-hands::before {
+    content: ""; position: absolute; inset: 0 50% 0 0;
+    background: center / contain no-repeat url("assets/17.jpg"); transform: scaleX(-1);
+  }
+}
 
 .toolbar { justify-self: center; position: relative; margin-top: 1vh }
 .switcher { display: grid; grid-template-columns: 44px 1fr 44px; width: 272px; align-items: center }
@@ -223,6 +235,9 @@ h2 { font-weight: 600; font-size: 23px; letter-spacing: -.035em }
 .gallery { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px }
 .gallery button { display: flex; flex-direction: column; justify-content: start; gap: 4px; padding: 4px 4px 12px; background: #1d1d1f; color: #fff; min-width: 0; border: 1px solid transparent; border-radius: 16px; font-size: 14px; scroll-margin-top: 84px }
 .gallery img { display: block; width: 85%; height: auto; mix-blend-mode: screen }
+@supports (-webkit-box-reflect: left) {
+  .gallery .two-hands img { width: 42.5%; margin-left: 42.5%; -webkit-box-reflect: left }
+}
 .gallery [aria-current="true"] { background: #28282a; outline: 2px solid #0071e3; outline-offset: 1px }
 .steps { font-size: 15px; line-height: 1.65; color: #313134; margin-bottom: 25px }
 .steps p { margin: 0 0 13px }

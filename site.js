@@ -89,6 +89,7 @@
     if (sequence !== request) return;
     const next = $('.frame:not(.active)');
     next.classList.remove('ready');
+    next.classList.toggle('two-hands', lessons[target].id === 'keyboard');
     next.replaceChildren(img);
     frame.classList.remove('active');
     next.classList.add('active');
@@ -131,6 +132,7 @@
         const image = new Image(864, 864);
         image.alt = '';
         image.src = 'assets/' + i + '.jpg';
+        button.classList.toggle('two-hands', lessons[i].id === 'keyboard');
         button.title = detail;
         button.append(image, title);
         button.onclick = () => { show(i); library.close(); };
