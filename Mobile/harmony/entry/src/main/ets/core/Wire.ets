@@ -86,3 +86,22 @@ export class Response {
     return this.received === 2 ? 1 : 0;
   }
 }
+
+export function dictationFrames(raw: Uint8Array): Uint8Array[] {
+  const frames: Uint8Array[] = [];
+  if (raw.length === 0 || raw.length > 48 * 7 || raw.includes(0)) return frames;
+  for (let pos = 0; pos < raw.length; pos += 7) {
+    const data = new Uint8Array(9);
+    data[0] = 26;
+    data[1] = frames.length | (pos === 0 ? 128 : 0) | (pos + 7 >= raw.length ? 64 : 0);
+    data.set(raw.subarray(pos, pos + 7), 2);
+    frames.push(data);
+  }
+  return frames;
+}
+
+export function linuxHello(hello: Uint8Array): boolean {
+  if (hello.length !== 68 || hello[0] !== 81 || hello[1] !== 74 || hello[2] !== 76 || hello[3] !== 88) return false;
+  for (let i = 4; i < hello.length; i++) if (hello[i] !== 0) return false;
+  return true;
+}

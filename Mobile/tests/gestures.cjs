@@ -48,6 +48,7 @@ function fixture(lesson = -1, box = {width:390, height:844}) {
     timer, size: () => box,
     send: (...event) => f.events.push(event),
     keyboard: () => { ++f.holds; },
+    voice: phase => (f.voice ||= []).push(phase),
     haptic: () => { ++f.haptics; },
     contacts: (n, pts) => f.contacts.push([n, pts]),
     progress: i => f.passed.push(i)
@@ -104,7 +105,7 @@ const cases = [
   f => f.swipe(group(4),group(4,-54,2)),
   f => f.swipe(group(4),group(4,0,0,88)),
   f => f.swipe(group(4),group(4,0,0,32)),
-  f => { f.tap(0,5,485); f.g.dismissKeyboard(); }
+  f => { f.tap(0,10,485); f.g.dismissKeyboard(); }
 ];
 for (const [i, run] of cases.entries()) {
   for (let j = 0; j < cases.length; j++) {
@@ -222,7 +223,7 @@ for (const points of [group(4,53,53), group(4,60,2,81), group(4,37),group(4,0,-3
   eq(f.events,[['appExpose',0,0]]);
 }
 for (const [count,duration,travel,expected] of [
-  [4,800,0,0], [5,419,0,0], [5,420,18,1], [5,506,18.1,0], [5,1400,0,1], [6,700,0,0]
+  [4,800,0,0], [10,419,0,0], [10,420,18,1], [10,506,18.1,0], [10,1400,0,1], [6,700,0,0], [11,800,0,0]
 ]) {
   const f=fixture();
   f.at(0,group(count)); f.at(80,group(count,travel)); f.at(180,group(count)); f.at(duration,[]);
@@ -231,30 +232,30 @@ for (const [count,duration,travel,expected] of [
 {
   const f = fixture(17);
   eq(f.g.dismissKeyboard(),false);
-  f.at(0,group(5)); f.timer.advance(420);
+  f.at(0,group(10)); f.timer.advance(420);
   eq(f.holds,1);
   eq(f.passed,[]);
   f.g.reset(false);
   eq(f.g.dismissKeyboard(),true);
   eq(f.g.dismissKeyboard(),false);
   eq(f.passed,[17]);
-  f.tap(600,5,500);
+  f.tap(600,10,500);
   eq(f.holds,1,'do not reopen the practice keyboard during the OK transition');
 }
 {
   const f=fixture(17);
-  f.at(0,group(5)); f.timer.advance(420); f.g.reset();
+  f.at(0,group(10)); f.timer.advance(420); f.g.reset();
   eq(f.g.dismissKeyboard(),false);
   eq(f.passed,[]);
 }
 {
   const f=fixture();
-  f.g.update(group(5),0); f.g.update([],440); f.timer.advance(800);
+  f.g.update(group(10),0); f.g.update([],440); f.timer.advance(800);
   eq(f.holds,1);
 }
 {
   const f=fixture();
-  f.at(0,group(5)); f.at(90,group(5).slice(1)); f.at(125,[...group(5).slice(1),point(9,73)]);
+  f.at(0,group(10)); f.at(90,group(10).slice(1)); f.at(125,[...group(10).slice(1),point(11,73)]);
   f.at(700,[]);
   eq(f.holds,0); eq(f.events,[]);
 }
@@ -272,6 +273,22 @@ for (const [count,duration,travel,expected] of [
   f.at(220,group(3)); f.at(300,group(3,15));
   f.at(320,group(3,238)); f.at(400,[]);
   eq(f.keys(),['leftDown','move','leftUp']);
+}
+{
+  // Five is hold-to-talk, never a keyboard alias. A release is not a delayed start.
+  const f=fixture();
+  f.tap(0,5,419);eq(f.voice,undefined);
+  f.at(500,group(5));f.timer.advance(920);eq(f.voice,['start']);
+  f.at(960,group(5).slice(1));f.at(970,[]);eq(f.voice,['start','finish']);eq(f.holds,0);
+  f.at(1100,group(5));f.timer.advance(1520);f.g.reset();eq(f.voice.slice(-2),['start','cancel']);
+  f.at(1800,group(6));f.at(2600,group(5));f.at(3300,[]);eq(f.voice.length,4);
+  const lesson=fixture(17);lesson.tap(0,5,600);eq(lesson.voice,undefined);eq(lesson.holds,0);
+}
+for(const delay of [260,500]){
+  const f=fixture(),ten=group(10,0,0,34);
+  f.at(0,ten.slice(0,5));f.at(delay,ten.slice(0,6));f.at(delay+20,ten);
+  f.at(delay+500,ten.slice(0,5));f.at(delay+1200,[]);
+  eq(f.voice||[],delay>420?['start','cancel']:[]);eq(f.holds,1);eq(f.keys(),[]);
 }
 {
   // Compare the exact 120 Hz velocity filter output exported from the Swift TrackFeel.
@@ -309,7 +326,7 @@ for (const [count,duration,travel,expected] of [
   f.at(0,group(2)); f.at(50,[]); f.g.reset();
   f.timer.advance(500);
   eq(f.keys(),[]);
-  f.at(520,group(5)); f.g.reset();
+  f.at(520,group(10)); f.g.reset();
   f.timer.advance(1100);
   eq(f.holds,0);
   eq(f.contacts.at(-1),[0,[]]);

@@ -2,7 +2,7 @@ import Foundation
 import Network
 
 final class USBLink {
-    enum State {case waiting,connecting,connected,unavailable}
+    enum State {case waiting,connecting,connected,linux,unavailable}
     private let q=DispatchQueue(label:"pad.usb")
     private let status:(State)->Void
     private var listener:NWListener?
@@ -53,14 +53,18 @@ final class USBLink {
                 // complete 48-byte record. A socket opening alone grants nothing.
                 c.receive(minimumIncompleteLength:49,maximumLength:49){[weak self,weak c] data,_,done,error in
                     guard let self,let c,self.connection === c else{return}
-                    guard !done,error==nil,let data,data.first==0x51,
-                          let record=PadPairRecord(wired:Data(data.dropFirst())),
-                          PadTrust.remember(record),let ack=Wire.pack("enrolled",0,0)
+                    guard !done,error==nil,let data,let ack=Wire.pack("enrolled",0,0)
                     else{self.ended(c);return}
+                    // A Linux USB session is temporary. It never enrolls wireless credentials.
+                    let linux=data == Data([0x52])+Data("QJLX".utf8)+Data(count:44)
+                    if !linux {
+                        guard data.first==0x51,let record=PadPairRecord(wired:Data(data.dropFirst())),
+                              PadTrust.remember(record) else{self.ended(c);return}
+                    }
                     c.send(content:ack,completion:.contentProcessed{[weak self,weak c] error in
                         guard let self,let c,self.connection === c else{return}
                         guard error==nil else {self.ended(c);return}
-                        self.ready=true;self.status(.connected);self.read(c)
+                        self.ready=true;self.status(linux ? .linux:.connected);self.read(c)
                     })
                 }
                 self.q.asyncAfter(deadline:.now()+5){[weak self,weak c] in

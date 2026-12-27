@@ -6,6 +6,22 @@ public final class WireTest {
     static int passed = 0;
     private static void check(boolean condition) { if (!condition) throw new AssertionError(passed); passed++; }
     public static void main(String[] args) throws Exception {
+        check("cmn-Hans-CN".equals(Mandarin.select(Arrays.asList("en-US","cmn-Hans-CN"))));
+        check("zh-CN".equals(Mandarin.select(Arrays.asList("cmn-Hans-CN","zh-CN"))));
+        check("zh_Hans_CN".equals(Mandarin.select(Arrays.asList("zh_Hans_CN","ja-JP"))));
+        check(Mandarin.select(Arrays.asList("en-US","zh-HK","yue-Hant-HK")) == null);
+        check(Mandarin.select(Collections.emptyList()) == null);
+        byte[][] parts = Wire.dictation("你好，Mac 和 Linux！🌐");
+        StringBuilder encoded = new StringBuilder();
+        for (byte[] part : parts) for (byte b : part) encoded.append(String.format("%02x", b));
+        check(encoded.toString().equals("1a80e4bda0e5a5bdef1a01bc8c4d616320e51a02928c204c696e751a0378efbc81f09f8c1a4490000000000000"));
+        check(Wire.dictation("a\nb") == null && Wire.dictation(" ") == null);
+        check(Wire.dictation(String.join("", Collections.nCopies(113, "好"))) == null);
+        check(Wire.dictation(String.join("", Collections.nCopies(112, "好"))).length == 48);
+        byte[] linux = Arrays.copyOf(new byte[]{81,74,76,88},68);
+        check(Wire.linuxHello(linux,68) && Wire.welcome(linux,68)==null);
+        linux[67] = 1;
+        check(!Wire.linuxHello(linux,68));
         String[] expected = {"", "move", "scroll", "leftDown", "leftUp", "click", "rightClick",
                 "release", "heartbeat", "", "zoom", "rotate", "smartZoom", "page", "notifications",
                 "lookup", "desktop", "apps", "mission", "appExpose", "spaces", "keyboardTap",

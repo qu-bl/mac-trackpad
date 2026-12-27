@@ -41,6 +41,7 @@ Mobile/harmony/entry/src/main/resources/base/media/launch_icon.png
 *.aab
 *.apks
 !downloads/MinimalTrackpad-1.0-135.apk
+!downloads/MinimalTrackpad-1.0-136.apk
 *.app
 
 # Official icon projects stay local. prepare.py makes unbranded build icons.

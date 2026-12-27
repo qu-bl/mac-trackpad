@@ -17,7 +17,11 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
-	<string>135</string>
+	<string>136</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>五指按住说话时，使用麦克风在本机将声音转为文字，松手后只向连接的电脑发送文字。</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>使用本机离线听写输入中文。语音不会发给电脑或云端。</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>通过蓝牙连接已配对的 Mac，发送触摸板手势和按键。</string>
 	<key>NSBonjourServices</key>
@@ -30,7 +34,7 @@
 	<key>TouchPadBuyoutProductID</key>
 	<string>io.bolin.minimaltrackpad.phone.unlock</string>
 	<key>TouchPadMacDownloadURL</key>
-	<string>https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg</string>
+	<string>https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg</string>
 	<key>TouchPadSourcePublished</key>
 	<true/>
 	<key>TouchPadSourceURL</key>

@@ -81,7 +81,8 @@ final class Connections implements Transport.Observer {
         Transport t = current;
         String route = t == null || !t.ready ? "offline" : t == usb ? "usb" : t == wifi ? "wifi" : "bluetooth";
         // The Bonjour service instance is supplied by the network. Never display it as trusted identity.
-        listener.changed(route, !known.isEmpty(), known.isEmpty() ? "" : "Mac");
+        boolean linux = t != null && t.ready && t.linux;
+        listener.changed(route, linux || !known.isEmpty(), linux ? "Linux" : known.isEmpty() ? "" : "Mac");
     }
     void resume() {
         running = true;
@@ -100,6 +101,10 @@ final class Connections implements Transport.Observer {
         destroyed = true;
         activity.unregisterReceiver(receiver);
         vault.shutdown();
+    }
+    Transport activeTransport() {
+        Transport t = current;
+        return running && t != null && t.ready && !t.closed ? t : null;
     }
     void send(byte[] frame) {
         Transport t = current;
@@ -295,7 +300,10 @@ final class Connections implements Transport.Observer {
                 stop(t); return;
             }
             // Only a live Android Open Accessory can introduce or replace credentials.
-            if (t == usb) {
+            if (t == usb && t.linux) {
+                // USB-only Linux sessions never store or replace Mac pairing credentials.
+                stopDiscovery(); closeWifi(); closeBluetooth();
+            } else if (t == usb) {
                 if (!Wire.validPair(enrollment)) { closeUsb(); return; }
                 stopDiscovery(); closeWifi(); closeBluetooth();
                 byte[] pin = Arrays.copyOf(enrollment, 32);

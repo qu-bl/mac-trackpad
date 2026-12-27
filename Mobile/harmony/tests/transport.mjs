@@ -160,6 +160,16 @@ try {
   assert.equal(usbWrites.shift()[0],8);
   assert.equal(asked,0);assert.equal(scanned,0);
   list=[];link.closeUSB();
+  const priorRead = globalThis.Kit.fs.read;
+  const recordsBefore = persisted.length;
+  globalThis.Kit.fs.read=async(fd,data)=>{new Uint8Array(data).set(Buffer.from('QJLX'));return 68};
+  list=[accessory];link.nextUSB=0;link.tick();await next();
+  assert.equal(messages.at(-1).host,'Linux');assert.equal(messages.at(-1).paired,true);
+  assert.equal(usbWrites.shift()[0],8);
+  assert.equal(persisted.length,recordsBefore);
+  assert(link.sendText(api.dictationFrames(Buffer.from('你好，Mac 和 Linux！🌐'))));await next();
+  assert.deepEqual(usbWrites.splice(0).map(f=>f[0]),[26,26,26,26,26]);
+  list=[];link.closeUSB();globalThis.Kit.fs.read=priorRead;
   await search(link);
   assert.equal(asked,1);assert.equal(scanned,0);
   // A fresh ability must not ask again after the user declined.

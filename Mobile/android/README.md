@@ -1,6 +1,6 @@
 # 极简触控板 · Android
 
-[下载安装包](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-135.apk) · [Mac 配套端](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg)
+[下载安装包](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-136.apk) · [Mac 配套端](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg)
 
 首次构建请在仓库根目录运行 `python3 Scripts/prepare.py`。Mac 端使用 [Apple](../../Apple/) 中 TouchMac 的 Debug 方案。
 
@@ -11,9 +11,11 @@
 1. 在 Mac 上启动同一版本源码构建的 TouchMac，首次使用请允许辅助功能。
 2. 用支持数据传输的 USB 线连接手机和 Mac。若 Android 提示连接 USB 配件，请允许访问。两端应用建立有线连接后自动信任。设备必须支持 Android Open Accessory。
 3. 拔线后优先通过同一局域网的 Wi‑Fi 自动重连。Android 12 及以上还可在 Wi‑Fi 不可用时自动尝试低功耗蓝牙，首次使用蓝牙时请允许「附近的设备」。拒绝后可在系统设置中为本应用开启该权限。Android 8 至 11 仅支持 USB 和 Wi‑Fi。
-4. 根据屏幕指引练习手势，五指同时按住可呼出键盘。展开并跨越 Surface Duo 的两块屏幕时，键盘独占一半，另一半才响应触控板输入。单屏使用手机布局，平板使用带边框的收窄触控区。
+4. 根据屏幕指引练习手势，十指按住呼出键盘，五指按住说话、松手输入。已发布的 135 安装包仍用五指呼出键盘。展开并跨越 Surface Duo 的两块屏幕时，键盘独占一半，另一半才响应触控板输入。单屏使用手机布局，平板使用带边框的收窄触控区。
 
 安卓版无商店商品和支付渠道，不能扣款或产生买断订单。连接后在触控板和教学页自动请求侧边防误触，系统保留的返回桌面和通知栏区域仍可使用。
+
+听写需要 Android 12 或更新版本、系统提供的端侧中文识别服务和麦克风权限。授权后请重新按住。接收文字时，请使用[Mac 配套端 1.0（136）](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg)或 [Linux USB 接收端](../../Linux/README.md)。
 
 ## 构建与自测
 

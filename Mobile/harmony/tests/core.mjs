@@ -109,3 +109,14 @@ assert.ok(!ui.includes('innerHTML'));
 assert.ok(lan.includes('skipRemoteValidation: false') && !lan.includes('skipRemoteValidation: true'));
 assert.ok(lan.indexOf('matches(der(peer.data), pin)') < lan.indexOf('link.send(this.credential'));
 console.log('PASS bridge, TLS pin ordering, local page restrictions');
+
+const linux = Uint8Array.from([...Buffer.from('QJLX'), ...new Uint8Array(64)]);
+assert(wire.linuxHello(linux));
+assert.equal(wire.enrollment(linux), null);
+linux[40]=1;assert(!wire.linuxHello(linux));
+const frames26=wire.dictationFrames(Buffer.from('你好，Mac 和 Linux！🌐'));
+assert.deepEqual(frames26.map(x=>Buffer.from(x).toString('hex')),[
+  '1a80e4bda0e5a5bdef','1a01bc8c4d616320e5','1a02928c204c696e75','1a0378efbc81f09f8c','1a4490000000000000']);
+assert.equal(wire.dictationFrames(Buffer.from('好'.repeat(112))).length,48);
+assert.equal(wire.dictationFrames(Buffer.from('好'.repeat(113))).length,0);
+console.log('PASS HarmonyOS UTF-8 dictation and USB-only Linux greeting');

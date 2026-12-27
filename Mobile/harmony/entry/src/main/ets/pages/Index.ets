@@ -5,18 +5,20 @@ import { preferences } from '@kit.ArkData';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { vibrator } from '@kit.SensorServiceKit';
+import { OfflineVoice, VoiceStatus } from '../core/OfflineVoice';
 import { Link, ConnectionEvent } from '../core/Link';
 import { Point, command, contacts } from '../core/Wire';
 import { Box, Insets, posture, split } from '../core/Display';
 
 const REPO: string = 'https://github.com/qu-bl/mac-trackpad';
-const MAC_DOWNLOAD: string = 'https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg';
+const MAC_DOWNLOAD: string = 'https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg';
 const PAGES: string[] = [REPO, REPO + '/blob/main/docs/privacy.md'];
 
 interface Request {
   type: string;
   key?: string;
   enabled?: boolean;
+  phase?: string;
   x?: number;
   y?: number;
   points?: Point[];
@@ -101,6 +103,10 @@ struct Index {
   private lastPulse: number = 0;
   private transport: Link = new Link(this.ctx, (info: ConnectionEvent) => this.connection(info),
     (message: string) => this.post(new Notice(message)));
+  private route: string = 'offline';
+  private voice: OfflineVoice = new OfflineVoice((status: VoiceStatus) => this.post(status),
+    (message: string) => this.post(new Notice(message)),
+    (frames: Uint8Array[]) => this.visible && this.connected && this.requestGuard && this.transport.sendText(frames));
   private visibilityListener: (active: boolean) => void = (active: boolean) => this.setVisible(active);
   private foldListener: (status: display.FoldStatus) => void = () => this.resize();
   private displayListener: (id: number) => void = () => this.resize();
@@ -149,12 +155,15 @@ struct Index {
       this.resize();
       if (this.page) this.transport.start();
     } else {
+      this.voice.cancel();
       this.transport.stop();
     }
     this.post(new Active(active));
   }
 
   private async connection(info: ConnectionEvent): Promise<void> {
+    if (!info.connected || info.route !== this.route) this.voice.cancel();
+    this.route = info.route;
     this.connected = info.connected && info.paired;
     this.updateGuard();
     this.post(info);
@@ -263,8 +272,14 @@ struct Index {
       case 'haptic':
         this.pulse();
         break;
+      case 'voice':
+        if (req.phase === 'start' && this.connected && this.requestGuard) this.voice.start(this.ctx);
+        else if (req.phase === 'finish') this.voice.finish();
+        else this.voice.cancel();
+        break;
       case 'gestureGuard':
         this.requestGuard = req.enabled === true;
+        if (!this.requestGuard) this.voice.cancel();
         this.updateGuard();
         break;
       case 'qianji':

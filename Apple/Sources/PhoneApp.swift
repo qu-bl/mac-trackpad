@@ -5,11 +5,12 @@ import Combine
 import WebKit
 
 enum PhoneConnection {
-    case waiting, retrying, usb, wifi, bluetooth, unavailable
-    var connected:Bool {self == .usb || self == .wifi || self == .bluetooth}
+    case waiting, retrying, usb, linux, wifi, bluetooth, unavailable
+    var wired:Bool {self == .usb || self == .linux}
+    var connected:Bool {wired || self == .wifi || self == .bluetooth}
     var title:String {
         switch self {
-        case .usb,.wifi,.bluetooth:"已连接"
+        case .usb,.linux,.wifi,.bluetooth:"已连接"
         case .retrying:"正在重新连接"
         case .unavailable:"USB 暂时不可用"
         case .waiting:"请用数据线连接电脑"
@@ -17,6 +18,7 @@ enum PhoneConnection {
     }
     var detail:String {
         switch self {
+        case .linux:"Linux USB 已连接 · 支持文字输入"
         case .usb:"拔线后可通过 Wi‑Fi 或蓝牙自动重连。"
         case .wifi:"正在使用 Wi‑Fi。"
         case .bluetooth:"正在使用蓝牙。"
@@ -27,6 +29,7 @@ enum PhoneConnection {
     }
     var status:String {
         switch self {
+        case .linux:"Linux USB 已连接"
         case .usb:"USB 已连接"
         case .wifi:"Wi‑Fi 已连接"
         case .bluetooth:"蓝牙 已连接"
@@ -36,7 +39,17 @@ enum PhoneConnection {
 }
 
 @MainActor final class PhoneModel:ObservableObject {
-    @Published private(set) var connection:PhoneConnection = .waiting
+    @Published private(set) var connection:PhoneConnection = .waiting {
+        willSet { if newValue != connection {voice.cancel()} }
+    }
+    @Published private(set) var voiceStatus=""
+    private lazy var voice=OfflineVoice(status:{ [weak self] in self?.voiceStatus=$0 },
+        send:{ [weak self] frames in
+            guard let self,self.allowed,UIApplication.shared.applicationState == .active else{return}
+            for frame in frames {self.sendFrame(frame)}
+        })
+    func dictation(_ phase:PadHold.Voice){voice.handle(phase)}
+
     var info:String {connection.status}
     var allowed:Bool {connection.connected}
     private var link:USBLink?
@@ -46,11 +59,14 @@ enum PhoneConnection {
     private var hasTrustedMac=UserDefaults.standard.bool(forKey:"hasWiredMac")
     private func handleUSB(_ state:USBLink.State) {
         radioStart?.cancel()
-        if state == .connected {
+        if state == .connected || state == .linux {
+            let linux=state == .linux
             radio?.stop()
-            hasTrustedMac=true
-            UserDefaults.standard.set(true,forKey:"hasWiredMac")
-            connection = .usb
+            if !linux {
+                hasTrustedMac=true
+                UserDefaults.standard.set(true,forKey:"hasWiredMac")
+            }
+            connection = linux ? .linux:.usb
             return
         }
         if connection == .wifi || connection == .bluetooth {return}
@@ -67,7 +83,7 @@ enum PhoneConnection {
         guard link == nil else {return}
         let token=UUID();generation=token
         radio=PadWireless(host:false,onState:{[weak self] route in
-            guard let self,self.generation==token,self.connection != .usb else{return}
+            guard let self,self.generation==token,!self.connection.wired else{return}
             self.connection=route.map{$0=="蓝牙" ? .bluetooth:.wifi} ?? .retrying
         },onFrame:{_ in})
         let l=USBLink { [weak self] state in DispatchQueue.main.async {
@@ -77,13 +93,14 @@ enum PhoneConnection {
         link=l;l.start()
     }
     func stop() {
+        voice.cancel()
         send("release",0,0);generation=UUID()
         radioStart?.cancel();radioStart=nil
         link?.stop();link=nil;radio?.stop();radio=nil;connection = .waiting
     }
     private func sendFrame(_ data:Data?) {
         guard allowed,let data else{return}
-        if connection == .usb {link?.send(data)} else {radio?.sendFrame(data)}
+        if connection.wired {link?.send(data)} else {radio?.sendFrame(data)}
     }
     func send(_ kind:String,_ x:Double,_ y:Double) {sendFrame(Wire.pack(kind,x,y))}
     private(set) var contactSequence=0
@@ -99,12 +116,14 @@ struct PadView:UIViewRepresentable {
     var transparent=false
     let send:(String,Double,Double)->Void
     var onKeyboardGesture:(()->Void)? = nil
+    var onVoice:((PadHold.Voice)->Void)? = nil
     var onContacts:(([CGPoint])->Void)? = nil
     var contactBoundary:CGRect?=nil
     var contactCorner:CGFloat=0
     func makeUIView(context:Context)->TouchSurface {
         let input=TouchSurface(frame:.zero)
         input.onKeyboardGesture=onKeyboardGesture
+        input.onVoice=onVoice
         input.onContacts=onContacts
         if transparent {
             input.backgroundColor = .clear
@@ -114,6 +133,7 @@ struct PadView:UIViewRepresentable {
     }
     func updateUIView(_ v:TouchSurface,context:Context) {
         v.onKeyboardGesture=onKeyboardGesture
+        v.onVoice=onVoice
         v.onContacts=onContacts
         if v.contactBoundary != contactBoundary {
             v.cancelInput(releaseRemote:false)
@@ -445,7 +465,7 @@ private enum PracticeGesture:Int,CaseIterable {
         case .scroll,.secondaryClick,.smartZoom,.zoom,.rotate,.page,.notifications: 2
         case .drag,.lookup: 3
         case .desktop,.apps,.mission,.appExpose,.spaces: 4
-        case .keyboard: 5
+        case .keyboard: 10
         }
     }
     var action:String? {
@@ -505,7 +525,7 @@ private enum PracticeGesture:Int,CaseIterable {
         case .mission: "四指一起向上滑，再抬起，查看所有窗口和桌面。"
         case .appExpose: "四指一起向下滑，再抬起，查看当前应用的窗口。"
         case .spaces: "四指一起向左或向右滑，再抬起，切换桌面或全屏应用。"
-        case .keyboard: "五指同时按住约半秒，键盘会从上方滑入。"
+        case .keyboard: "十指同时按住约半秒呼出键盘。日常使用时，五指按住说话，松手输入。"
         }
     }
     var next:Self? { Self(rawValue:rawValue+1) }
@@ -654,7 +674,13 @@ private struct GesturePractice:View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var keyboardStep=KeyboardPracticeStep.waiting
     @State private var practiceKeys=Set<Int>()
-    @State private var current:PracticeGesture = .move
+    @State private var current:PracticeGesture
+    init(connected:Bool,textOnly:Bool,send:@escaping(String,Double,Double)->Void,done:@escaping()->Void) {
+        self.connected=connected
+        self.send=send
+        self.done=done
+        _current=State(initialValue:textOnly ? .keyboard:.move)
+    }
     @State private var recognition=PracticeRecognition()
     @State private var passed=false
     @State private var didFinish=false
@@ -717,13 +743,23 @@ private struct GesturePractice:View {
                                   width:side,height:side)
                 }()
                 ZStack {
-                    ContinuousGestureHand(pose: showOK ? PracticeGesture.allCases.count : current.rawValue,
+                    if practicingKeyboard {
+                        HStack(spacing:geo.size.width*0.08) {
+                            ForEach(0..<2,id:\.self){ _ in
+                                HStack(spacing:6) {
+                                    ForEach(0..<5,id:\.self){ _ in Circle().fill(.mint).frame(width:14,height:14) }
+                                }
+                            }
+                        }.shadow(color:.mint.opacity(0.65),radius:8).offset(y:-geo.size.height*0.08)
+                    } else {
+                        ContinuousGestureHand(pose: showOK ? PracticeGesture.allCases.count : current.rawValue,
                         drawing:frame,viewport:geo.size,
                         active:phase == .active && (showOK || !practicingKeyboard || keyboardStep != .presented),
                         reduced:reduceMotion)
                     .frame(width:geo.size.width,height:geo.size.height)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
+                    }
                     if let finaleStarted,showCelebration && !reduceMotion {
                         GestureCelebration(started:finaleStarted)
                     }
@@ -745,7 +781,7 @@ private struct GesturePractice:View {
                         Text(current.title)
                             .font(.title2.weight(.semibold))
                             .foregroundStyle(passed ? Color.mint : .white)
-                        Text(connected ? current.instruction : "请重新连接 Mac 后继续。")
+                        Text(connected ? current.instruction : "请重新连接电脑后继续。")
                             .font(.body)
                             .foregroundStyle(.white.opacity(centerTouches ? 0.86:0.66))
                     }
@@ -779,13 +815,17 @@ private struct GesturePractice:View {
             .allowsHitTesting(false)
             .opacity(keyboardStep == .presented ? 0:1)
             .animation(.easeOut(duration:0.16),value:keyboardStep)
-            // Only the five-finger lesson listens for a hold. Its keyboard is local.
+            // Dictation is never armed in the tutorial.
             PadView(enabled:phase == .active && connected && keyboardStep == .waiting,
                     transparent:true,send:receive,onKeyboardGesture:practicingKeyboard ? showKeyboard:nil)
                 .frame(maxWidth:.infinity,maxHeight:.infinity)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
             if practicingKeyboard {
+                if keyboardStep == .waiting && connected {
+                    Button("无法十指触控？点此练习键盘",action:showKeyboard)
+                        .buttonStyle(.bordered).tint(.white).offset(y:32)
+                }
                 GeometryReader { outer in
                     GeometryReader { window in
                         let deck=KeyboardDeck(window:window,safe:outer.safeAreaInsets)
@@ -1688,7 +1728,7 @@ struct Introduction:View {
     }
     var body:some View {
         if stage == .gestures {
-            GesturePractice(connected:connected,send:send,done:advance)
+            GesturePractice(connected:connected,textOnly:connection == .linux,send:send,done:advance)
         } else {
             standardPage
         }
@@ -1922,7 +1962,7 @@ private struct PhoneInputDeck:View {
             ZStack(alignment:.topLeading) {
                 Color.black.allowsHitTesting(false)
                 PadView(enabled:ready,send:model.send,onKeyboardGesture:{toggle(!shown)},
-                        onContacts:model.sendContacts,contactBoundary:shown ? pad:nil,
+                        onVoice:{ phase in if ready && !shown {model.dictation(phase)} },onContacts:model.sendContacts,contactBoundary:shown ? pad:nil,
                         contactCorner:shown ? deck.corner:0)
                     .frame(width:pad.width,height:pad.height)
                     .position(x:pad.midX,y:pad.midY)
@@ -1931,7 +1971,7 @@ private struct PhoneInputDeck:View {
                     held:held,identity:model.info,edge:edge,dismiss:{toggle(false)})
             }
             .frame(width:window.size.width,height:window.size.height,alignment:.topLeading)
-            .onChange(of:deck) {_,_ in if shown {release()} }
+            .onChange(of:deck) {_,_ in model.dictation(.cancel);if shown {release()} }
         }
         .ignoresSafeArea(.container)
         .environment(\.layoutDirection,.leftToRight)
@@ -1947,6 +1987,7 @@ private struct PhoneInputDeck:View {
     }
     private func toggleKeyboard(_ visible:Bool){
         guard visible != keyboardShown else {return}
+        model.dictation(.cancel)
         releaseKeyboardKeys()
         keyboardShown=visible
         model.send("keyboardVisible",visible ? 1:0,0)
@@ -1998,7 +2039,7 @@ private struct PhoneInputDeck:View {
                 while !Task.isCancelled,phase == .active,finished,
                       access.canOfferSupport,!access.busy,!access.thankingBuyer {
                     // Never take a drag, key-up or the closing tap of a sheet.
-                    let idle = !model.hasActiveContacts && heldKeyboard.ordered.isEmpty
+                    let idle = model.voiceStatus.isEmpty && !model.hasActiveContacts && heldKeyboard.ordered.isEmpty
                     if phoneVisit.consume(at:.now,state:access.state,available:access.canOfferSupport,idle:idle) {
                         indicatorTask?.cancel()
                         indicator=nil
@@ -2106,6 +2147,13 @@ private struct PhoneInputDeck:View {
                             .id(visiblePage)
                             .transition(visiblePage == .support ? .opacity.animation(.easeOut(duration:reduceMotion ? 0.10:0.24)) : guideTransition(reduceMotion:reduceMotion))
                     }
+                    if finished && !model.voiceStatus.isEmpty {
+                        Text(model.voiceStatus).font(.body.weight(.medium))
+                            .padding(.vertical,11).padding(.horizontal,18)
+                            .background(.mint.opacity(0.16),in:Capsule()).foregroundStyle(.mint)
+                            .frame(maxHeight:.infinity,alignment:.top).padding(.top,36)
+                            .allowsHitTesting(false)
+                    }
                     if let indicator,finished {
                         PadIndicator(kind:indicator).id(indicatorIdentity)
                     }
@@ -2119,7 +2167,7 @@ private struct PhoneInputDeck:View {
                 previousRoute=route;model.start();syncScreen()
                 DispatchQueue.global(qos:.userInitiated).async { _=KeyboardProductPhoto.cachedPhoto }
             }
-            .onDisappear{if keyboardShown {toggleKeyboard(false)};UIApplication.shared.isIdleTimerDisabled=false;indicatorTask?.cancel();routeTask?.cancel()}
+            .onDisappear{model.dictation(.cancel);if keyboardShown {toggleKeyboard(false)};UIApplication.shared.isIdleTimerDisabled=false;indicatorTask?.cancel();routeTask?.cancel()}
             .task { await access.runStore() }
             .task(id:phase) {await checkOnOpen()}
             .onChange(of:access.closeAfterUnlock) {_,close in
@@ -2136,7 +2184,7 @@ private struct PhoneInputDeck:View {
                     }
                 }
             }
-            .onChange(of:finished){_,value in if !value && keyboardShown {toggleKeyboard(false)};syncScreen()}
+            .onChange(of:finished){_,value in if !value {model.dictation(.cancel)};if !value && keyboardShown {toggleKeyboard(false)};syncScreen()}
             .onChange(of:model.allowed){_,allowed in
                 if !allowed && keyboardShown {toggleKeyboard(false)}
                 syncScreen();routeChanged()
@@ -2151,7 +2199,7 @@ private struct PhoneInputDeck:View {
             .onChange(of:phase){_,new in
                 switch new {
                 case .active: model.start()
-                case .inactive: model.sendContacts([]);model.send("release",0,0);if keyboardShown {toggleKeyboard(false)}
+                case .inactive: model.dictation(.cancel);model.sendContacts([]);model.send("release",0,0);if keyboardShown {toggleKeyboard(false)}
                 case .background:
                     if isPhone {phoneVisit.enterBackground()} else {reminders.enterBackground(at:Date())}
                     if keyboardShown {toggleKeyboard(false)}

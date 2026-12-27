@@ -68,6 +68,8 @@ with tempfile.TemporaryDirectory() as d:
     run(token,b'OK',frame(8),[frame(8),wifi.OFFLINE])
     run(os.urandom(32))
     messages=[frame(i) for i in range(1,21) if i!=9]+[frame(22,1,0),frame(21,49,2),frame(24,55),frame(24,13),frame(25,13),frame(25,55),frame(22),bytes([23,1,2])+bytes(6)]
+    messages.extend(bytes.fromhex(data) for data in [
+        '1a80e4bda0e5a5bdef','1a01bc8c4d616320e5','1a02928c204c696e75','1a0378efbc81f09f8c','1a4490000000000000'])
     run(token,b'OK',b''.join(messages),messages+[wifi.OFFLINE])
     for bad in [frame(9),frame(26),frame(240),frame(0),frame(1,float('nan')),frame(1,float('inf')),frame(1,-4097),frame(24,34,1),frame(22,0,1),bytes([23,7])+bytes(7),frame(1)[:4]]:
         run(token,b'OK',bad,[wifi.OFFLINE])

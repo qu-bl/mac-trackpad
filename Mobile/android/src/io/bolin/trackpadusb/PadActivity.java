@@ -20,6 +20,16 @@ public final class PadActivity extends Activity implements Connections.Listener 
     private WebView web;
     private LayoutProbe layout;
     private Connections links;
+    private LocalDictation dictation;
+    boolean canDictate() { return canSend && ready && resumed && connected && guardRequested; }
+    void voiceStatus(String message, boolean listening) {
+        event(obj("type","voice","message",message,"listening",listening));
+    }
+    @Override public void onRequestPermissionsResult(int id, String[] names, int[] results) {
+        super.onRequestPermissionsResult(id, names, results);
+        if (id == LocalDictation.PERMISSION) notice(results.length > 0 && results[0] == 0
+                ? "请重新五指按住说话" : "请在设置中允许麦克风权限");
+    }
     private boolean resumed, ready, connected, guardRequested;
     // A system permission sheet may pause the activity without ending the visit.
     private boolean newVisit = true;
@@ -32,6 +42,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
         super.onCreate(state);
         web = new WebView(this);
         links = new Connections(this, this);
+        dictation = new LocalDictation(this, links);
         layout = new LayoutProbe(this, web, this::device);
         setContentView(web);
         fitWindow();
@@ -103,6 +114,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
     }
     @Override protected void onPause() {
         resumed = false;
+        dictation.cancel();
         active(false);
         links.pause();
         layout.detach();
@@ -115,6 +127,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
     }
     @Override protected void onDestroy() {
         ready = false; canSend = false;
+        dictation.cancel();
         links.destroy();
         ui.removeCallbacksAndMessages(null);
         web.removeJavascriptInterface("PadNative");
@@ -128,6 +141,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
         if (focus) { fitWindow(); device(); }
         canSend = resumed && focus;
         updateGuard();
+        if (!focus) dictation.cancel();
         if (!focus && resumed) {
             links.send(Wire.CLEAR); links.send(Wire.HIDE); links.send(Wire.RELEASE);
         }
@@ -193,6 +207,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
         device(); links.publish(); active(resumed);
     }
     @Override public void changed(String route, boolean paired, String host) {
+        if (dictation != null) dictation.checkRoute();
         connected = paired && !"offline".equals(route);
         updateGuard();
         web.setKeepScreenOn(resumed && connected);
@@ -222,7 +237,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
         catch (ActivityNotFoundException | SecurityException missing) { notice("没有找到可打开链接的浏览器。"); }
     }
     private void copy(String text) {
-        if (!resumed || !"https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg".equals(text)) return;
+        if (!resumed || !"https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg".equals(text)) return;
         getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("极简触控板", text));
     }
     @SuppressWarnings("deprecation")
@@ -262,8 +277,13 @@ public final class PadActivity extends Activity implements Connections.Listener 
                         case "link": link(msg.optString("url")); break;
                         case "haptic": web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); break;
                         case "completed": getPreferences(MODE_PRIVATE).edit().putBoolean(INTRO,true).apply(); break;
+                        case "voice":
+                            if (canDictate()) dictation.handle(msg.optString("phase"));
+                            else dictation.cancel();
+                            break;
                         case "gestureGuard":
                             guardRequested = msg.optBoolean("enabled", false);
+                            if (!guardRequested) dictation.cancel();
                             updateGuard();
                             break;
                         case "qianji": openQianji(); break;

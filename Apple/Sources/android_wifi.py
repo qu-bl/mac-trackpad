@@ -33,6 +33,13 @@ def valid(data):
     if len(data) != 9:
         return False
     tag = data[0]
+    if tag == 26:
+        index, last = data[1] & 63, data[1] & 64
+        if index >= 48 or (index == 0) != bool(data[1] & 128):
+            return False
+        if not last:
+            return index < 47 and 0 not in data[2:]
+        return data[2] != 0 and 0 not in data[2:].rstrip(b'\0')
     if tag == 23:
         word = int.from_bytes(data[1:], 'little')
         count = word & 7

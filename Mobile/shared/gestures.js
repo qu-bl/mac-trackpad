@@ -21,7 +21,7 @@
     {id:'spaces', fingers:4, center:[0.4990,0.1634], title:'切换桌面与全屏应用', detail:'四指一起向左或向右滑，再抬起，切换桌面或全屏应用。'},
     {id:'desktop', fingers:4, center:[0.4403,0.1822], title:'显示桌面', detail:'拇指和另外三指张开，再抬起，显示桌面。'},
     {id:'apps', fingers:4, center:[0.4371,0.1855], title:'显示应用', detail:'拇指和另外三指捏合，再抬起，打开应用列表。'},
-    {id:'keyboard', fingers:5, center:[0.4825,0.1913], title:'呼出键盘', detail:'五指同时按住约半秒，键盘会从上方滑入。'},
+    {id:'keyboard', fingers:10, center:[0.4825,0.1913], title:'呼出键盘', detail:'十指同时按住约半秒呼出键盘。日常使用时，五指按住说话，松手输入。'},
   ];
   const {abs, atan2, cos, exp, hypot, log, max, min, sin, trunc} = Math;
   const noop = () => {};
@@ -169,6 +169,12 @@
     let feel = new TrackFeel(), lastScroll, lastFrame, momentum = null, lastReport = -Infinity;
     let blocked = false, lastSample = -Infinity, lesson = -1, passed = false;
     let practiceDistance = 0, practiceScroll = 0, holding = false, presented = false;
+    let speaking = false;
+    function endVoice(phase) {
+      if (!speaking) return;
+      speaking = false;
+      options.voice(phase);
+    }
 
     function cancelPending() {
       if (secondary) time.clearTimeout(secondary.id);
@@ -277,15 +283,21 @@
       }
     }
     function recognizeHold(t) {
-      if (!hold || fired || active.size !== 5 || peak !== 5 || t - hold.start < 420) return;
+      if (!hold || fired || lifted || changed || active.size !== peak || t - hold.start < 420) return;
       fired = true;
       cancelHold();
       cancelPending();
+      if (peak === 5) {
+        speaking = true;
+        options.voice('start');
+        return;
+      }
       if (lesson === keyboardLesson) presented = true;
       keyboard();
       haptic();
     }
     function armHold(t) {
+      if (peak === 5 && (lesson !== -1 || !options.voice)) return;
       if (lesson !== -1 && lesson !== keyboardLesson) return;
       if (lesson === keyboardLesson && (presented || passed)) return;
       const pending = {start: t, origins: new Map(active)};
@@ -293,6 +305,11 @@
       pending.id = time.setTimeout(() => {
         if (hold === pending) recognizeHold(t + 420);
       }, 420);
+    }
+    function practiceKeyboard() {
+      if (lesson !== keyboardLesson || passed || presented || active.size) return;
+      presented = true;
+      keyboard();
     }
     function dismissKeyboard() {
       if (lesson !== keyboardLesson || !presented || passed) return false;
@@ -340,8 +357,10 @@
       shapeStep = 0;
       atEdge = peak === 2 && box.width > 0 &&
         Array.from(active.values()).some(p => box.width - p.x <= max(44, box.width * 0.12));
-      if (!changed && peak === 5) armHold(t);
-      if (peak > 5) cancelHold();
+      cancelHold();
+      // Passing through five contacts on the way to ten never commits dictation.
+      if (speaking) { endVoice('cancel'); fired = false; }
+      if (!changed && (peak === 5 || peak === 10)) armHold(t);
     }
     function multi(p, dx, dy, dt, t) {
       if (mode === 'fired') return;
@@ -436,7 +455,8 @@
     }
     function finish(removed, t) {
       // On a busy WebView the last touchend may arrive before the delayed hold callback.
-      recognizeHold(t);
+      if (peak === 10) recognizeHold(t);
+      endVoice('finish');
       if (!active.size) return;
       cancelHold();
       if (peak === 2 && firstLift === null) firstLift = t;
@@ -466,6 +486,7 @@
     }
     // Bounds changes should release only pointer buttons, leaving independently held keys alone.
     function reset(releaseRemote = true) {
+      endVoice('cancel');
       cancelHold();
       cancelPending();
       stopMomentum();
@@ -533,7 +554,7 @@
         move(t);
       }
     }
-    return {update, reset, setLesson, dismissKeyboard};
+    return {update, reset, setLesson, dismissKeyboard, practiceKeyboard};
   }
   root.PadGestures = {create, lessons, frame};
   if (typeof module !== 'undefined' && module.exports) module.exports = root.PadGestures;

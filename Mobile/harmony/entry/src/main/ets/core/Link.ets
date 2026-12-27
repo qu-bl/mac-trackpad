@@ -1,7 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { usbManager } from '@kit.BasicServicesKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
-import { enrollment, sameBytes } from './Wire';
+import { linuxHello, enrollment, sameBytes } from './Wire';
 import { savedPair, savePair } from './Credential';
 import { WiFi } from './Discovery';
 import { Bluetooth, BluetoothAccess } from './Bluetooth';
@@ -34,6 +34,7 @@ export class Link {
   private checking: boolean = false;
   private usb: usbManager.USBAccessoryHandle | null = null;
   private wifi: WiFi | null = null;
+  private linux: boolean = false;
   private route: string = 'offline';
   private backlog: Uint8Array[] = [];
   private writing: boolean = false;
@@ -72,10 +73,10 @@ export class Link {
 
   publish(): void {
     const info = new ConnectionEvent();
-    info.paired = this.pair !== null;
+    info.paired = this.linux || this.pair !== null;
     info.route = this.route;
     info.connected = this.route !== 'offline';
-    info.host = info.paired ? 'Mac' : '';
+    info.host = this.linux ? 'Linux' : info.paired ? 'Mac' : '';
     this.event(info);
   }
 
@@ -133,12 +134,14 @@ export class Link {
       const data = new ArrayBuffer(16384);
       const count = await fs.read(opened.accessoryFd, data);
       if (!this.active || this.current !== id || this.usb !== opened) return;
-      const pair = enrollment(new Uint8Array(data, 0, count));
-      if (!pair) {
+      const hello = new Uint8Array(data, 0, count);
+      const pair = enrollment(hello);
+      this.linux = linuxHello(hello);
+      if (!this.linux && !pair) {
         this.closeUSB();
         return;
       }
-      this.remember(pair);
+      if (pair) this.remember(pair);
       this.change('usb');
       this.closeWiFi();
       this.closeBluetooth();
@@ -179,11 +182,18 @@ export class Link {
   }
 
   private change(next: string): void {
+    if (next !== 'usb') this.linux = false;
     this.route = next;
     this.generation++;
     this.writing = false;
     this.backlog = [];
     this.publish();
+  }
+
+  sendText(frames: Uint8Array[]): boolean {
+    if (!this.active || this.route === 'offline' || frames.length + this.backlog.length > 76) return false;
+    for (const frame of frames) this.send(frame);
+    return true;
   }
 
   send(frame: Uint8Array | null): void {

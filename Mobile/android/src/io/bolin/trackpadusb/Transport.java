@@ -30,7 +30,13 @@ abstract class Transport extends Thread {
         this.full = full;
         setDaemon(true);
     }
-    final void send(byte[] frame) {
+    boolean linux;
+    final synchronized boolean sendText(byte[][] frames) {
+        if (!full || !ready || closed || stopping || queue.remainingCapacity() < frames.length + 4) return false;
+        for (byte[] part : frames) queue.add(part);
+        return true;
+    }
+    final synchronized void send(byte[] frame) {
         if (frame == null || !ready || stopping || closed || (!full && frame[0] > 8)) return;
         int id = frame[0];
         if (id == 1 || id == 2 || id == 8 || (id == 23 && frame[1] != 0)) {
@@ -40,7 +46,7 @@ abstract class Transport extends Thread {
             finish();
         }
     }
-    final void finish() {
+    final synchronized void finish() {
         if (stopping || closed) return;
         stopping = true;
         if (ready) { queue.clear(); queue.offer(Wire.RELEASE); }
@@ -98,8 +104,10 @@ abstract class Transport extends Thread {
             try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(descriptor);
                  OutputStream out = new FileOutputStream(descriptor.getFileDescriptor())) {
                 byte[] hello = new byte[16384];
-                byte[] enrollment = Wire.welcome(hello, in.read(hello));
-                if (enrollment == null) throw new IOException("Invalid USB greeting");
+                int size = in.read(hello);
+                linux = Wire.linuxHello(hello, size);
+                byte[] enrollment = Wire.welcome(hello, size);
+                if (!linux && enrollment == null) throw new IOException("Invalid USB greeting");
                 pump(out, enrollment);
             }
         }

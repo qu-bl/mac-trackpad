@@ -4,6 +4,7 @@ import Foundation
 enum MobileFrames {
     static let offline=Data(repeating:0,count:9)
     static func valid(_ frame:Data)->Bool {
+        if frame.first==DictationWire.tag {return DictationWire.valid(frame)}
         if frame.first==TouchSnapshot.tag {return TouchSnapshot.unpack(frame) != nil}
         guard let (kind,x,y)=Wire.unpack(frame) else{return false}
         switch kind {

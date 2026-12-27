@@ -6,7 +6,14 @@ import tempfile
 sources = Path(__file__).resolve().parents[1] / 'Sources'
 mac = (sources / 'MacApp.swift').read_text().split('@main enum MinimalTouchHost')[0]
 # Replace only hardware, keychain and persistence boundaries of the temporary test process.
+# Keep Unicode event generation real. Redirect only the final OS event sink.
+mac = mac.replace('guard ready,CGPreflightPostEventAccess(),heldKeys.ordered.isEmpty,',
+                  'guard ready,heldKeys.ordered.isEmpty,')
 mac = mac.replace('CGPreflightPostEventAccess()', 'false')
+mac = mac.replace('guard let pid=NSWorkspace.shared.frontmostApplication?.processIdentifier else{return}',
+                  'let pid=ProcessInfo.processInfo.processIdentifier')
+mac = mac.replace('event.postToPid(pid)', 'Self.events.append(event)')
+assert 'postToPid(' not in mac
 mac = mac.replace('ControllerUSBRegistry.currentAttachment(record)', 'slot.attachment')
 mac = mac.replace('store.save()', 'store.save(Self.testDefaults)')
 mac = mac.replace('PadTrust.forgetMacHostRecord(account:', 'Self.eraseFakeKey(account:')
@@ -22,6 +29,32 @@ assert '.applicationSupportDirectory' not in identity
 
 test = r'''
 extension MacModel {
+    static var events=[CGEvent]()
+    func dictationTest(){
+        running=true;ready=true
+        let phrase="你好，Mac 和 Linux！🌐"
+        let frames=DictationWire.encode(phrase)!
+        for source in [HostInputSource.appleCable,.androidWireless,.harmonyBluetooth] {
+            Self.events=[]
+            accept(frames[0],from:source)
+            lost(source)
+            for segment in frames.dropFirst(){accept(segment,from:source)}
+            precondition(Self.events.isEmpty)
+            for segment in frames{accept(segment,from:source)}
+            var units=[UniChar]()
+            for event in Self.events where event.type == .keyDown {
+                var buffer=[UniChar](repeating:0,count:4)
+                var count=0
+                event.keyboardGetUnicodeString(maxStringLength:4,actualStringLength:&count,unicodeString:&buffer)
+                units.append(contentsOf:buffer.prefix(count))
+                precondition(event.flags.isEmpty)
+            }
+            precondition(String(decoding:units,as:UTF16.self)==phrase)
+            precondition(Self.events.count==phrase.unicodeScalars.count*2)
+            lost(source)
+        }
+        print("PASS: Mac Unicode event sink, release, fragmented UTF-8, no modifiers, disconnect isolation")
+    }
     static let suite="io.bolin.test.revoke."+UUID().uuidString
     static let testDefaults=UserDefaults(suiteName:suite)!
     static var keychain=Set<String>()
@@ -92,7 +125,7 @@ extension MacModel {
     }
 }
 @main enum Test {
-    @MainActor static func main() throws {try MacModel().exercise()}
+    @MainActor static func main() throws {MacModel().dictationTest();try MacModel().exercise()}
 }
 '''
 with tempfile.TemporaryDirectory() as tmp:

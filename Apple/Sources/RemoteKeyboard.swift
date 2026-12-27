@@ -198,12 +198,14 @@ struct PadKeyboardTouch:UIViewRepresentable {
 }
 #endif
 
-enum FiveFingerKeyboard {
-    static let count = 5
+enum PadHold {
+    enum Voice {case start, finish, cancel}
+    static let keyboard = 10
+    static let voice = 5
     static let holdDelay = 0.42
     static let maxTravel = 18.0
     static func accepts(peak:Int,active:Int,overlap:Double,travel:Double)->Bool {
-        peak==count && active==count && overlap>=holdDelay && travel<=maxTravel
+        (peak==keyboard || peak==voice) && active==peak && overlap>=holdDelay && travel<=maxTravel
     }
 }
 struct PadKeyboardGrid:View {

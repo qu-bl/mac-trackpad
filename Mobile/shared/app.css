@@ -35,6 +35,11 @@ h1,h2,h3,p{margin:0}button svg{display:block} [hidden]{display:none!important}
 #lessonHeading{font-size:clamp(31px,13.8vw,54px);font-weight:800;color:#ffffffba;line-height:1.28;text-shadow:0 0 9px #ffffff8c,0 0 22px #ffffff4a}
 #caption{max-width:430px}#gesture{font-size:22px;font-weight:600;line-height:1.3;transition:color .12s}#gesture.pass{color:#66ebd3}
 #directions{color:#ffffffb0;line-height:1.42;margin-top:9px}
+#voiceStatus,#tenPoints,#practiceKey{position:absolute;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:94%;text-align:center;z-index:7}
+#voiceStatus{top:calc(var(--top) + 64px);font-size:16px;pointer-events:none;background:#182927;color:#a2fbe0;padding:11px 19px;border:1px solid #55d8b044;border-radius:24px}
+#tenPoints{top:42%;color:#9fe7db;font-size:clamp(13px,4vw,28px);text-shadow:0 0 12px #68ecd4a8}
+#tenPoints span+span{margin-left:8vw}
+#practiceKey{top:57%;color:white;border:1px solid #fff4;background:#fff1;border-radius:24px;font-size:14px;padding:10px 16px;pointer-events:auto}
 #surface.practiceKeys #lesson{visibility:hidden}
 #board{z-index:3;pointer-events:none}
 #keyHelp,#notice{position:absolute;z-index:6;border-radius:15px;max-width:92%;width:max-content;font-size:15px;color:#fffc;pointer-events:none;line-height:1.45;text-shadow:0 1px 4px #000;transform:translate(-50%,-50%)}

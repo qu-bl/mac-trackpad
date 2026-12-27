@@ -314,7 +314,7 @@ final class PadBLEChannel: NSObject, CBCentralManagerDelegate, CBPeripheralManag
         let step = min(mtu - 1, maxPayload)
         var fragments = outgoing[peer] ?? []
         let count = (message.count + step - 1) / step
-        guard fragments.count + count <= 64 else { drop(peer); return }
+        guard fragments.count + count <= 128 else { drop(peer); return }
         for position in stride(from: 0, to: message.count, by: step) {
             let end = min(position + step, message.count)
             let flags: UInt8 = (position == 0 ? 1 : 0) | (end == message.count ? 2 : 0)

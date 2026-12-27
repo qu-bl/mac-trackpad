@@ -235,6 +235,13 @@ final class TouchSurface: UIView {
     }
 
 
+    var onVoice:((PadHold.Voice)->Void)?
+    private var speaking=false
+    private func endVoice(_ phase:PadHold.Voice){
+        guard speaking else{return}
+        speaking=false
+        onVoice?(phase)
+    }
     var onKeyboardGesture:(()->Void)?
     var onContacts:(([CGPoint])->Void)?
     private var lastContactReport=0.0
@@ -250,40 +257,45 @@ final class TouchSurface: UIView {
         }
         onContacts(points)
     }
-    private var keyboardHold:Task<Void,Never>?
-    private var keyboardStart:Double?
-    private var keyboardOrigins=[ObjectIdentifier:CGPoint]()
-    private var keyboardFired=false
-    private var keyboardMaxTravel=0.0
+    private var holdTask:Task<Void,Never>?
+    private var holdStart:Double?
+    private var holdOrigins=[ObjectIdentifier:CGPoint]()
+    private var holdFired=false
+    private var holdMaxTravel=0.0
 
-    private func keyboardTravel() -> Double {
+    private func holdTravel() -> Double {
         active.reduce(0.0) { travel,touch in
-            guard let start=keyboardOrigins[ObjectIdentifier(touch)] else{return travel}
+            guard let start=holdOrigins[ObjectIdentifier(touch)] else{return travel}
             let current=touch.location(in:self)
             return max(travel,Double(hypot(current.x-start.x,current.y-start.y)))
         }
     }
-    private func recognizeKeyboard(at now:Double) {
-        guard !keyboardFired,let keyboardStart,let onKeyboardGesture,
-              FiveFingerKeyboard.accepts(peak:fingers,active:active.count,overlap:now-keyboardStart,
-                                         travel:max(keyboardTravel(),keyboardMaxTravel)) else{return}
-        keyboardFired=true
-        keyboardHold?.cancel()
-        keyboardHold=nil
+    private func recognizeHold(at now:Double) {
+        guard !holdFired,let holdStart,!changedContacts,
+              PadHold.accepts(peak:fingers,active:active.count,overlap:now-holdStart,
+                                         travel:max(holdTravel(),holdMaxTravel)) else{return}
+        holdFired=true
+        holdTask?.cancel()
+        holdTask=nil
         cancelPendingSecondary()
-        onKeyboardGesture()
-        feedback.impactOccurred()
+        if fingers==PadHold.voice {
+            speaking=true
+            onVoice?(.start)
+        } else {
+            onKeyboardGesture?()
+            feedback.impactOccurred()
+        }
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         stopInertia()
         let now=sampleTime(touches,event)
         if active.isEmpty {
-            keyboardHold?.cancel()
-            keyboardHold=nil
-            keyboardStart=nil
-            keyboardOrigins.removeAll(keepingCapacity:true)
-            keyboardFired=false
+            holdTask?.cancel()
+            holdTask=nil
+            holdStart=nil
+            holdOrigins.removeAll(keepingCapacity:true)
+            holdFired=false
             fingers = 0
             started = touches.map{$0.timestamp}.min() ?? now
             hasLifted=false
@@ -319,20 +331,22 @@ final class TouchSurface: UIView {
             let rightmost=active.map{$0.location(in:self).x}.max() ?? 0
             startsAtNotificationEdge=fingers==2 && NotificationEdge.starts(rightmost:rightmost,width:bounds.width)
             shapeStep=0
-            if !changedContacts && onKeyboardGesture != nil && fingers==FiveFingerKeyboard.count {
-                keyboardMaxTravel=0
-                keyboardStart=previousTime
-                keyboardOrigins=Dictionary(uniqueKeysWithValues:active.map{(ObjectIdentifier($0),$0.location(in:self))})
-                keyboardHold?.cancel()
-                keyboardHold=Task{ @MainActor [weak self] in
-                    try? await Task.sleep(for:.seconds(FiveFingerKeyboard.holdDelay))
+            if speaking {endVoice(.cancel);holdFired=false}
+            if !changedContacts && ((onKeyboardGesture != nil && fingers==PadHold.keyboard) ||
+                                    (onVoice != nil && fingers==PadHold.voice)) {
+                holdMaxTravel=0
+                holdStart=previousTime
+                holdOrigins=Dictionary(uniqueKeysWithValues:active.map{(ObjectIdentifier($0),$0.location(in:self))})
+                holdTask?.cancel()
+                holdTask=Task{ @MainActor [weak self] in
+                    try? await Task.sleep(for:.seconds(PadHold.holdDelay))
                     guard !Task.isCancelled else{return}
-                    self?.recognizeKeyboard(at:CACurrentMediaTime())
+                    self?.recognizeHold(at:CACurrentMediaTime())
                 }
-            } else if fingers>FiveFingerKeyboard.count {
-                keyboardHold?.cancel()
-                keyboardHold=nil
-                keyboardStart=nil
+            } else {
+                holdTask?.cancel()
+                holdTask=nil
+                holdStart=nil
             }
         }
     }
@@ -344,12 +358,12 @@ final class TouchSurface: UIView {
         }
         reportContacts()
         measureTouchMovement(touches.intersection(active))
-        if keyboardStart != nil && active.count==FiveFingerKeyboard.count {
-            keyboardMaxTravel=max(keyboardMaxTravel,keyboardTravel())
-            if keyboardMaxTravel>FiveFingerKeyboard.maxTravel {
-                keyboardStart=nil
-                keyboardHold?.cancel()
-                keyboardHold=nil
+        if holdStart != nil && active.count==fingers {
+            holdMaxTravel=max(holdMaxTravel,holdTravel())
+            if holdMaxTravel>PadHold.maxTravel {
+                holdStart=nil
+                holdTask?.cancel()
+                holdTask=nil
             }
         }
         guard !hasLifted, active.count == fingers, (1...4).contains(fingers) else { return }
@@ -406,8 +420,9 @@ final class TouchSurface: UIView {
         measureTouchMovement(active)
         hasLifted=true
         // A delivered lift can race the delayed hold task during layout.
-        recognizeKeyboard(at:now)
-        keyboardStart=nil
+        if fingers==PadHold.keyboard {recognizeHold(at:now)}
+        endVoice(.finish)
+        holdStart=nil
         if fingers==2 && firstPairLift==nil {firstPairLift=now}
         if fingers==4,active.count==4,combinedMode != .fired {
             let point=centroid
@@ -422,8 +437,8 @@ final class TouchSurface: UIView {
             }
             fourFingerCandidate=nil
         }
-        keyboardHold?.cancel()
-        keyboardHold=nil
+        holdTask?.cancel()
+        holdTask=nil
         active.subtract(ended)
         reportContacts(force:true)
         if dragging && active.count != fingers {
@@ -431,7 +446,7 @@ final class TouchSurface: UIView {
         }
         if scrolling && active.count < 2 { scrolling=false }
         guard active.isEmpty else { return }
-        if keyboardFired {return}
+        if holdFired {return}
         if !everMoved && !changedContacts && furthestTouch<=tapSlop && now-started<=tapDuration {
             if fingers == 1 {
                 if now - lastClickTime < 0.32 && clickCount<3 { clickCount += 1 }
@@ -462,10 +477,11 @@ final class TouchSurface: UIView {
     }
 
     func cancelInput(releaseRemote:Bool=true) {
-        keyboardHold?.cancel();keyboardHold=nil
-        keyboardStart=nil
-        keyboardOrigins.removeAll(keepingCapacity:true)
-        keyboardFired=false
+        endVoice(.cancel)
+        holdTask?.cancel();holdTask=nil
+        holdStart=nil
+        holdOrigins.removeAll(keepingCapacity:true)
+        holdFired=false
         cancelPendingSecondary()
         stopInertia()
         if scrolling { scrolling=false }

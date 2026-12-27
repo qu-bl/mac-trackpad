@@ -1449,7 +1449,22 @@ private struct PermissionSettingsVisit {
     }
     private var contactSnapshotSources=Set<HostInputSource>()
     private var contactSnapshotOwner:HostInputSource?
+    // Post literal Unicode, without the clipboard, simulated shortcuts or Return.
+    private func insertDictation(_ text:String) {
+        guard let pid=NSWorkspace.shared.frontmostApplication?.processIdentifier else{return}
+        for scalar in text.unicodeScalars {
+            let units=Array(String(scalar).utf16)
+            for down in [true,false] {
+                guard let event=CGEvent(keyboardEventSource:nil,virtualKey:0,keyDown:down) else{return}
+                event.flags=[]
+                event.keyboardSetUnicodeString(stringLength:units.count,unicodeString:units)
+                event.postToPid(pid)
+            }
+        }
+    }
+    private var dictations=[HostInputSource:DictationWire.Decoder]()
     private func lost(_ source:HostInputSource){
+        dictations[source]=nil
         contactSnapshotSources.remove(source)
         if contactSnapshotOwner==source {contactSnapshotOwner=nil;feedback.clearContacts()}
         clickTraceContacts.removeValue(forKey:source);freshness.removeValue(forKey:source);inputWitness.remove(source);resetKeyboard(source)
@@ -1553,6 +1568,16 @@ private struct PermissionSettingsVisit {
     private var clickTraceContacts:[HostInputSource:(peak:Int,start:TimeInterval)]=[:]
     private func accept(_ data:Data,from source:HostInputSource) {
         guard running else{return}
+        if data.first==DictationWire.tag {
+            guard ready,CGPreflightPostEventAccess(),heldKeys.ordered.isEmpty,
+                  arbiter.dragOwner==nil else{dictations[source]=nil;return}
+            freshness[source]=Date()
+            if let text=dictations[source,default:.init()].take(data) {
+                dictations[source]=nil
+                insertDictation(text)
+            }
+            return
+        }
         if data.first==TouchSnapshot.tag {
             guard ready,let points=TouchSnapshot.unpack(data) else{return}
             freshness[source]=Date()
@@ -1572,6 +1597,7 @@ private struct PermissionSettingsVisit {
         }
         guard let (kind,x,y)=Wire.unpack(data) else{return}
         if kind==9 {return}
+        if kind != 8 {dictations[source]=nil}
         freshness[source]=Date()
         if kind==7,keyboardSource==source {
             releaseKeyboardKeys()
@@ -1621,7 +1647,7 @@ private struct PermissionSettingsVisit {
         if hasInputAccess != access {hasInputAccess=access}
         if access && hasOpenedInputSettings {hasOpenedInputSettings=false}
         let allow=route != nil && access
-        if !allow && ready {pointer.stop();feedback.reset();arbiter.reset();resetKeyboard()}
+        if !allow && ready {pointer.stop();feedback.reset();arbiter.reset();dictations.removeAll();resetKeyboard()}
         let nextVisual=MacPanelLink.status(route:route,ready:allow)
         var endpoints:[String]=[]
         if let appleRoute {
@@ -1669,7 +1695,7 @@ private struct PermissionSettingsVisit {
         permissionVisit=PermissionSettingsVisit()
         running=false;scanID=UUID();discoveryInProgress=false
         timer?.invalidate();timer=nil
-        pointer.stop();feedback.reset();arbiter.reset();freshness.removeAll();resetKeyboard()
+        pointer.stop();feedback.reset();arbiter.reset();dictations.removeAll();freshness.removeAll();resetKeyboard()
         radio?.stop();radio=nil;radioRoute=nil
         #if !PAD_APPLE_COMPANION
         mobileBLE.update([:])

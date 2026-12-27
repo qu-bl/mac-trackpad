@@ -6,7 +6,9 @@
 
 **[GPLv3 开源](LICENSE) · 可自行构建 · [美术素材保留全部权利](ARTWORK.md)**
 
-用 iPhone、iPad、Android 或鸿蒙设备控制 Mac。18 种手势，五指按住呼出键盘。
+用 iPhone、iPad、Android 或鸿蒙设备控制 Mac。五指按住说话、十指按住呼出键盘。Linux 可通过 [USB 接收文字](Linux/README.md)。
+
+> 使用听写时，请将移动端和 Mac 配套端都更新到构建 136，或在 Linux 上运行文字接收脚本。各商店更新进度可能不同。构建 135 仍用五指打开键盘。详见[手势和权限说明](docs/support.md#常用操作)。
 
 **[访问官网，查看 3D 手势演示 →](https://qu-bl.github.io/mac-trackpad/)**
 
@@ -16,7 +18,7 @@
 
 ## 直接安装
 
-[下载 Android 1.0（135）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-135.apk)　·　[下载 Mac 1.0（135）DMG](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg)　·　[SHA-256 校验值](docs/downloads/SHA256SUMS.txt)
+[下载 Android 1.0（136）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-136.apk)　·　[下载 Mac 1.0（136）DMG](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg)　·　[SHA-256 校验值](docs/downloads/SHA256SUMS.txt)
 
 - **Android** 需要 Android 8.0 或更新版本。直接安装 APK 即可，触控板和键盘永久免费。此包使用发行签名，无法覆盖不同签名的调试包。
 - **Mac** 支持 Apple 芯片和 Intel，需 macOS 26.6 或更新版本。已使用 Developer ID 签名并通过 Apple 公证。打开 DMG 后把 TouchMac 拖入「应用程序」，启动并授予辅助功能权限。
@@ -78,6 +80,8 @@ node Mobile/tests/keyboard.cjs
 node Mobile/tests/hand-transition.cjs Apple/Artwork/GestureHand
 node Mobile/tests/app.cjs
 node Mobile/harmony/tests/core.mjs
+node Mobile/harmony/tests/dictation.mjs
+python3 -B Linux/test_receiver.py
 node Mobile/harmony/tests/bridge.mjs
 node Mobile/harmony/tests/transport.mjs
 python3 Mobile/harmony/tests/loopback.py

@@ -38,12 +38,15 @@
   </section>
   <section id="lesson" class="page" hidden>
     <canvas id="hand" width="1" height="1" aria-hidden="true"></canvas>
+    <div id="tenPoints" aria-hidden="true" hidden><span>● ● ● ● ●</span><span>● ● ● ● ●</span></div>
+    <button id="practiceKey" hidden>无法十指触控？点此练习键盘</button>
     <h2 id="lessonHeading">学习手势</h2>
     <div id="caption" aria-live="polite"><h3 id="gesture"></h3><p id="directions"></p></div>
   </section>
   <div id="board"></div>
   <div id="keyHelp" hidden>轻点键盘右上角的黑色按键收起键盘</div>
   <div id="indicator" aria-hidden="true"></div>
+  <div id="voiceStatus" role="status" hidden></div>
   <canvas id="paper" hidden aria-hidden="true"></canvas>
   <section class="page" id="support" hidden aria-labelledby="recommendTitle">
     <div class="center recommend">

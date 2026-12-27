@@ -9,6 +9,7 @@ enum Wire {
  }
  // The radio carries the same validated application frames as USB.
  static func isFrame(_ data:Data)->Bool {
+    if data.first==DictationWire.tag {return DictationWire.valid(data)}
     if data.first==TouchSnapshot.tag {return TouchSnapshot.unpack(data) != nil}
     return unpack(data) != nil
  }
@@ -47,4 +48,49 @@ enum TouchSnapshot {
         return CGPoint(x:Double((word>>offset)&63)/63,y:Double((word>>(offset+6))&63)/63)
     }
  }
+}
+
+// Text is a single transaction, never a stream of key presses. The first and
+// last flags share a byte with the fragment index. Only the last may be padded.
+enum DictationWire {
+    static let tag:UInt8=26
+    static let limit=48
+    static func encode(_ text:String)->[Data]? {
+        let raw=Array(text.utf8)
+        guard !raw.isEmpty,raw.count<=limit*7,allowed(text) else{return nil}
+        return stride(from:0,to:raw.count,by:7).map { offset in
+            let count=min(7,raw.count-offset)
+            var part=Data([tag,UInt8(offset/7) | (offset==0 ? 128:0) | (offset+count==raw.count ? 64:0)])
+            part.append(contentsOf:raw[offset..<(offset+count)])
+            part.append(Data(count:7-count))
+            return part
+        }
+    }
+    static func allowed(_ text:String)->Bool {
+        !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
+        !text.unicodeScalars.contains{ $0.value<32 || (127...159).contains($0.value) || (8232...8233).contains($0.value) }
+    }
+    static func valid(_ frame:Data)->Bool {
+        guard frame.count==9,frame.first==tag else{return false}
+        let header=frame[frame.startIndex+1],index=header & 63
+        guard index<limit,(index==0)==(header & 128 != 0) else{return false}
+        let payload=frame.dropFirst(2)
+        if header & 64 == 0 {return !payload.contains(0) && index+1<limit}
+        return payload.first != 0 && payload.drop(while:{$0 != 0}).allSatisfy{$0==0}
+    }
+    struct Decoder {
+        private var buffer=Data()
+        private var started=0.0
+        mutating func take(_ frame:Data,now:Double=ProcessInfo.processInfo.systemUptime)->String? {
+            guard DictationWire.valid(frame) else{self=Self();return nil}
+            let flags=frame[frame.startIndex+1]
+            if flags & 128 != 0 {buffer.removeAll();started=now}
+            guard now-started<=5,buffer.count==Int(flags & 63)*7 else{self=Self();return nil}
+            buffer.append(contentsOf:frame.dropFirst(2).prefix(while:{$0 != 0}))
+            guard flags & 64 != 0 else{return nil}
+            defer{self=Self()}
+            guard let text=String(data:buffer,encoding:.utf8),DictationWire.allowed(text) else{return nil}
+            return text
+        }
+    }
 }

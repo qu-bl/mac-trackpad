@@ -96,7 +96,7 @@ function intro(platform){
   assert.equal(f.sent('link').at(-1).url,'https://github.com/qu-bl/mac-trackpad/blob/main/docs/privacy.md');
   assert(!f.dom.welcome.hidden&&f.dom.cover.hidden);
   f.click('copy');
-  assert.equal(f.sent('copy').at(-1).text,'https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg');
+  assert.equal(f.sent('copy').at(-1).text,'https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg');
   assert.equal(f.dom.copyTitle.textContent,'已复制，在 Mac 上打开即可下载');
   f.click('begin');assert(!f.dom.connection.hidden);
   f.tick(12000);f.click();assert(!f.dom.connection.hidden);
@@ -112,7 +112,7 @@ function intro(platform){
   assert.equal(f.dom.connectionState.textContent,'正在使用 Wi‑Fi。');
   f.click('learn');assert(!f.dom.lesson.hidden);
   f.emit({type:'connection',connected:false,paired:true,route:'offline'});
-  assert.equal(f.dom.directions.textContent,'请重新连接 Mac 后继续。');
+  assert.equal(f.dom.directions.textContent,'请重新连接电脑后继续。');
   f.emit({type:'connection',connected:true,paired:true,route:'bluetooth'});
   assert.equal(f.dom.directions.textContent,'单指滑动，移动 Mac 上的指针。');
   const lessons=[
@@ -122,7 +122,11 @@ function intro(platform){
     ()=>swipe(f,2,-68,0),()=>swipe(f,2,133,0,56,pts(2,162),290),
     ()=>swipe(f,3,-30,0),()=>tap(f,3),()=>swipe(f,4,4,-49),()=>swipe(f,4,6,54),
     ()=>swipe(f,4,-54,2),()=>swipe(f,4,0,0,88),()=>swipe(f,4,0,0,32),
-    ()=>{tap(f,5,485);assert(!f.dom.keyHelp.hidden);tap(f,1,60,[{identifier:6,clientX:373,clientY:14}])}
+    ()=>{
+      assert(!f.dom.practiceKey.hidden && !f.dom.tenPoints.hidden && f.dom.hand.hidden);
+      tap(f,5,500);assert.equal(f.sent('voice').length,0);
+      if(platform==='android')tap(f,10,485,pts(10,0,0,32));else f.click('practiceKey');
+      assert(!f.dom.keyHelp.hidden);tap(f,1,60,[{identifier:6,clientX:373,clientY:14}])}
   ];
   assert(!Object.hasOwn(f.dom,'handStill'));
   lessons.forEach((doIt,i)=>{
@@ -193,10 +197,33 @@ for(const platform of ['android','harmony']){
 }
 {
   const f=run('harmony');f.device('flat',{x:0,y:420,width:390,height:4});
-  tap(f,5,480);assert.equal(f.dom.board.children[0].dataset.mode,'stacked');
+  tap(f,10,480,pts(10,0,0,32));assert.equal(f.dom.board.children[0].dataset.mode,'stacked');
   const keys=()=>f.sent('send').filter(x=>x.key==='click');
   tap(f,1,70,[{identifier:4,clientX:60,clientY:60}]);assert.equal(keys().length,0);
   tap(f,1,70,[{identifier:4,clientX:60,clientY:550}]);assert.equal(keys().length,1);
   f.device('closed');assert.equal(f.dom.board.children[0].dataset.mode,'phone')
+}
+for(const platform of ['android','harmony']){
+  const guide=run(platform,false);
+  guide.emit({type:'connection',paired:true,connected:true,route:'usb',host:'Linux'});
+  guide.tick(1510);guide.click('begin');
+  assert(guide.dom.connectionState.textContent.includes('Linux'));
+  guide.click('learn');
+  assert(!guide.dom.lesson.hidden && !guide.dom.tenPoints.hidden);
+  tap(guide,5,500);assert.equal(guide.sent('voice').length,0);
+
+  const f=run(platform);
+  f.touch('start',pts(5));f.tick(520);
+  f.emit({type:'voice',message:''});
+  f.touch('end',[],pts(5));
+  assert.deepEqual(f.sent('voice').map(e=>e.phase),['start','finish']);
+  f.emit({type:'voice',message:''});
+  f.touch('start',pts(5));f.tick(500);f.emit({type:'voice',message:'正在听写',listening:true});
+  assert(!f.dom.voiceStatus.hidden);
+  f.touch('cancel',[],pts(5));assert(f.dom.voiceStatus.hidden);
+  assert.equal(f.sent('voice').at(-1).phase,'cancel');
+  f.touch('start',pts(5));f.tick(500);f.active(false);
+  assert.equal(f.sent('voice').at(-1).phase,'cancel');
+  assert(!f.sent('send').some(m=>m.key==='keyboardVisible'&&m.x===1));
 }
 console.log('PASS Android & Harmony onboarding with 18 real gesture sequences, replay timing, overlay, keyboard, Duo and dismissible recommendation');

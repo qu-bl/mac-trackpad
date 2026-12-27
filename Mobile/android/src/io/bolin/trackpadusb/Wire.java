@@ -42,6 +42,26 @@ final class Wire {
         return ByteBuffer.allocate(9).order(ByteOrder.LITTLE_ENDIAN).put((byte)23).putLong(word).array();
     }
 
+    static byte[][] dictation(String text) {
+        if (text == null || text.trim().isEmpty() || text.matches("(?s).*[\\p{Cc}\\u2028\\u2029].*")) return null;
+        byte[] raw = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        if (raw.length > 48 * 7) return null;
+        byte[][] frames = new byte[(raw.length + 6) / 7][9];
+        for (int i = 0; i < frames.length; i++) {
+            frames[i][0] = 26;
+            frames[i][1] = (byte)(i | (i == 0 ? 128 : 0) | (i + 1 == frames.length ? 64 : 0));
+            System.arraycopy(raw, i * 7, frames[i], 2, Math.min(7, raw.length - i * 7));
+        }
+        return frames;
+    }
+
+    static boolean linuxHello(byte[] data, int size) {
+        if (size != 68 || data.length < size || data[0] != 'Q' || data[1] != 'J'
+                || data[2] != 'L' || data[3] != 'X') return false;
+        for (int i = 4; i < size; i++) if (data[i] != 0) return false;
+        return true;
+    }
+
     static boolean validPair(byte[] pair) {
         if (pair == null || pair.length != 64) return false;
         int certificate = 0, token = 0;

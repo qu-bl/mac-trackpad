@@ -23,3 +23,23 @@ for invalid in [legacyEnrollment,MobileFrames.offline,
     precondition(!MobileFrames.valid(invalid))
 }
 print("PASS: all 24 mobile frame types including 5-point snapshots, key whitelist, nonfinite values, size and reserved tags")
+
+let phrase="你好，Mac 和 Linux！🌐"
+let segments=DictationWire.encode(phrase)!
+let expected=["1a80e4bda0e5a5bdef","1a01bc8c4d616320e5","1a02928c204c696e75","1a0378efbc81f09f8c","1a4490000000000000"]
+precondition(segments.map{$0.map{String(format:"%02x",$0)}.joined()} == expected)
+precondition(segments.allSatisfy{Wire.isFrame($0) && MobileFrames.valid($0) && Wire.unpack($0)==nil})
+var decoder=DictationWire.Decoder()
+precondition(segments.compactMap{decoder.take($0)} == [phrase])
+precondition(segments.dropFirst().compactMap{decoder.take($0)}.isEmpty)
+precondition([segments[0],segments[2],segments[3],segments[4]].compactMap{decoder.take($0)}.isEmpty)
+precondition(decoder.take(segments[0],now:0)==nil)
+precondition(segments.dropFirst().compactMap{decoder.take($0,now:7)}.isEmpty)
+precondition(decoder.take(Data([26,192,0xff,0,0,0,0,0,0]))==nil)
+precondition(decoder.take(Data([26,192,65,10,0,0,0,0,0]))==nil)
+precondition(!MobileFrames.valid(Data([26,192,65,0,66,0,0,0,0])))
+precondition(DictationWire.encode(" \n")==nil && DictationWire.encode("a\rB")==nil)
+precondition(DictationWire.encode(String(repeating:"好",count:113))==nil)
+let longest=String(repeating:"好",count:112)
+precondition(DictationWire.encode(longest)!.compactMap{decoder.take($0)} == [longest])
+print("PASS: UTF-8 dictation, ordered assembly, bounds, expiry and control rejection")

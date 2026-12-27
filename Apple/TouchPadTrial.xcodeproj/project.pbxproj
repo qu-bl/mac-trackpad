@@ -20,6 +20,7 @@
 		000000000000000000000022 /* Wireless.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000002 /* Wireless.swift */; };
 		000000000000000000000023 /* USB.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000003 /* USB.swift */; };
 		000000000000000000000024 /* PhoneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000005 /* PhoneApp.swift */; };
+		F00000000000000000000024 /* OfflineVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000005 /* OfflineVoice.swift */; };
 		000000000000000000000025 /* TouchSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000006 /* TouchSurface.swift */; };
 		000000000000000000000042 /* GitHubLogo-Notice.txt in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000044; };
 		000000000000000000000052 /* MacAppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000051; };
@@ -49,6 +50,7 @@
 		000000000000000000000003 /* USB.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USB.swift; sourceTree = "<group>"; };
 		000000000000000000000004 /* MacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacApp.swift; sourceTree = "<group>"; };
 		000000000000000000000005 /* PhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneApp.swift; sourceTree = "<group>"; };
+		F00000000000000000000005 /* OfflineVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineVoice.swift; sourceTree = "<group>"; };
 		000000000000000000000006 /* TouchSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchSurface.swift; sourceTree = "<group>"; };
 		000000000000000000000007 /* TouchMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = TouchMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000008 /* TouchPhone.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = TouchPhone.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -86,6 +88,7 @@
 				0000000000000000000000B3,
 				0000000000000000000000B1,
 				000000000000000000000005 /* PhoneApp.swift */,
+				F00000000000000000000005 /* OfflineVoice.swift */,
 				000000000000000000000006 /* TouchSurface.swift */,
 				00000000000000000000008A /* ClayGestureHand.swift */,
                 0000000000000000000000F9 /* PrivacyInfo.xcprivacy */,
@@ -250,6 +253,7 @@
 				000000000000000000000022 /* Wireless.swift in Sources */,
 				000000000000000000000023 /* USB.swift in Sources */,
 				000000000000000000000024 /* PhoneApp.swift in Sources */,
+				F00000000000000000000024 /* OfflineVoice.swift in Sources */,
                 0000000000000000000000C3,
                 0000000000000000000000F8,
 				000000000000000000000025 /* TouchSurface.swift in Sources */,

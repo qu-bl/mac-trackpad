@@ -6,7 +6,7 @@ const source=name=>readFileSync(new URL('../entry/src/main/ets/'+name+'.ets',imp
   .replace(/^import .*;$/gm,'');
 const index=source('pages/Index').split('  build() {')[0]
   .replace('@Entry\n@Component\nstruct Index','export class Index')+'}';
-const body=[source('core/Wire'),source('core/Display'),index].join('\n');
+const body=[source('core/Wire'),source('core/Display'),source('core/OfflineVoice'),index].join('\n');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const notifications=[],opened=[],copied=[],frames=[],launches=[],keep=[],back=[],bars=[];
 const listeners=new Map();
@@ -71,7 +71,7 @@ assert.ok(last('device').completed);assert.equal(last('device').fold,'half');
 for(const key of ['click','keyboardDown','keyboardUp','enrolled','unknown'])post('send',{key});
 post('contacts',{points:[{x:0.1,y:0.2}]});assert.deepEqual(frames,[5,24,25,23]);
 
-const download='https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg';
+const download='https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg';
 for(const url of ['file:///foo','https://invalid.example',root+'-other',root]){
   post('link',{url});post('copy',{text:url});
 }

@@ -1,2 +1,2 @@
-df26cbe1bf4872765e1a70dffa9f20af04d373b22fa9bcff333eec6333282b3b  MinimalTrackpad-1.0-135.apk
+3cfc6eae822c011ff208818d2df0bfe4a2cac37fb8353ed294f1d4930a8a7030  MinimalTrackpad-1.0-136.apk
 76eb51fb7e86c1b4c324ee657022bbcc4f5c5bd42bc18e2aeaa641b0875f4540  TouchMac-0.1.96-90.zip

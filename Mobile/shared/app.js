@@ -16,6 +16,7 @@
   let passed=false;
   let firstActivation=true,wasPortrait,blocking=false;
   const fingers=new Map();
+  let dictating=false,voiceHeld=false;
   const hand=PadHand.create($('hand'),()=>toast('无法渲染 3D 小手，请按文字提示操作。'));
   const post=data=>{if(bridge)bridge.post(JSON.stringify(data))};
   const haptic=()=>{if(active)post({type:'haptic'})};
@@ -28,6 +29,17 @@
   const gestures=PadGestures.create({
     shortSwipe:()=>device?.platform==='harmony'&&device.tablet,
     send,haptic,keyboard:()=>toggleKeys(true),progress:passStep,
+    voice:phase=>{
+      // A delayed status from the previous recognition must never swallow a lift.
+      if(phase==='start'){
+        if(screen!=='pad'||shown||!inputEnabled())return;
+        voiceHeld=dictating=true;
+      }else{
+        if(!voiceHeld)return;
+        voiceHeld=false;
+      }
+      post({type:'voice',phase});
+    },
     size:()=>({...currentPad(),bounded:shown,corner:shown?deck.corner:0}),
     contacts:(count,points)=>{
       if(active&&canPractice()&&screen==='pad')post({type:'contacts',points});
@@ -49,6 +61,7 @@
     post({type:'gestureGuard',enabled});
   }
   function clearInput(keepPractice=false){
+    if(dictating||voiceHeld){post({type:'voice',phase:'cancel'});voiceHeld=dictating=false;$('voiceStatus').hidden=true}
     if(fingers.size)blocking=true;
     fingers.clear();keys.reset();gestures.reset(!keepPractice);
   }
@@ -66,6 +79,7 @@
     shown=on;keys.setPractice(practice);keys.setVisible(on);
     if(!practice)send('keyboardVisible',on?1:0,0);
     $('surface').classList.toggle('practiceKeys',practice&&on);
+    $('practiceKey').hidden=!practice||on||step!==lessons.length-1;
     $('keyHelp').hidden=!(practice&&on);
     if(on){placeHelp();if(practice)hand.pause()}
     else if(practice&&!passed)playHand()
@@ -88,7 +102,7 @@
       $('learn').classList.remove('ready');
       pairProgress();
     }
-    if(next==='lesson'){step=0;showLesson()}
+    if(next==='lesson'){step=route.host==='Linux'?lessons.length-1:0;showLesson()}
     if(next==='support')accepting=true;
     syncGuard();
   }
@@ -103,7 +117,7 @@
     $('connectTitle').parentElement.classList.toggle('good',accepting);
     $('connectTitle').textContent=accepting?'已连接':route.paired?'正在重新连接':'请用数据线连接电脑';
     $('connectionState').textContent=accepting
-      ? route.route==='usb'?'拔线后可通过 Wi‑Fi 或蓝牙自动重连。':route.route==='bluetooth'?'正在使用蓝牙。':'正在使用 Wi‑Fi。'
+      ? route.host==='Linux'?'Linux USB 已连接 · 支持文字输入':route.route==='usb'?'拔线后可通过 Wi‑Fi 或蓝牙自动重连。':route.route==='bluetooth'?'正在使用蓝牙。':'正在使用 Wi‑Fi。'
       : route.paired?'请保持两台设备在同一局域网，或插入数据线。':'打开电脑端的极简触控板，连接后会自动记住这台设备。';
   }
   function playHand(){
@@ -118,8 +132,11 @@
     passed=false;gestures.setLesson(finale?-1:step);
     const l=lessons[step];
     $('caption').hidden=finale;$('lessonHeading').textContent=finale?'学习完成':'学习手势';
+    $('practiceKey').hidden=step!==lessons.length-1;
+    $('hand').hidden=step===lessons.length-1;
+    $('tenPoints').hidden=step!==lessons.length-1;
     $('gesture').textContent=finale?'':l.title;$('gesture').classList.remove('pass');
-    $('directions').textContent=finale?'':canPractice()?l.detail:'请重新连接 Mac 后继续。';
+    $('directions').textContent=finale?'':canPractice()?l.detail:'请重新连接电脑后继续。';
     hand.show(step,matchMedia('(prefers-reduced-motion: reduce)').matches);
     placeHand();playHand();
     if(finale){
@@ -150,7 +167,7 @@
     const left=due-performance.now();
     if(left>0){dueTimer=setTimeout(maybeRemind,Math.ceil(left));return}
     if(!PadSupport.available())return;
-    if(blocking||fingers.size||keys.held()||!$('cover').hidden){
+    if(dictating||blocking||fingers.size||keys.held()||!$('cover').hidden){
       dueTimer=setTimeout(maybeRemind,100);return
     }
     cancelVisit();showPage('support')
@@ -221,12 +238,19 @@
         if(changed&&screen==='pad')signal(canPractice()?route.route:'offline');
         if(screen==='connection')pairProgress();
         if(screen==='lesson'&&step<lessons.length){
-          $('directions').textContent=canPractice()?lessons[step].detail:'请重新连接 Mac 后继续。'
+          $('directions').textContent=canPractice()?lessons[step].detail:'请重新连接电脑后继续。'
         }
         break
       }
       case 'active':setActive(!!event.active&&!document.hidden,event.newVisit!==false);break;
       case 'notice':toast(event.message);break;
+      case 'voice':{
+        dictating=!!event.message;
+        const label=$('voiceStatus');
+        label.hidden=!dictating;label.textContent=event.message||'';
+        if(event.listening)haptic();
+        break
+      }
       case 'back':
         if(!$('cover').hidden)closeSheet();
         else if(shown)toggleKeys(false,screen==='lesson');
@@ -283,9 +307,10 @@
     if(btn.disabled)return;
     if(btn.dataset.link){const url=links[btn.dataset.link];if(url)post({type:'link',url});return}
     switch(btn.id){
+      case 'practiceKey':if(inputEnabled()&&screen==='lesson')gestures.practiceKeyboard();break;
       case 'begin':case 'learn':case 'continue':next();break;
       case 'copy':
-        post({type:'copy',text:'https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg'});clearTimeout(copyTimer);
+        post({type:'copy',text:'https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg'});clearTimeout(copyTimer);
         $('copyTitle').textContent='已复制，在 Mac 上打开即可下载';
         copyTimer=setTimeout(()=>$('copyTitle').textContent='复制 Mac 端下载链接',2600);break;
       case 'why':if(screen==='support'&&$('cover').hidden)openSheet(btn.textContent);break;
