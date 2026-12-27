@@ -67,6 +67,12 @@ for (const entry of originals) {
   // Only older installed clients still use this path.
   if (name.endsWith('.zip')) assert.equal(name, 'TouchMac-0.1.96-90.zip');
 }
+// The pending HarmonyOS 135 review already references this immutable disk image.
+const reviewImage = 'downloads/TouchMac-0.1.96-90.dmg';
+assert.ok(!site.includes(reviewImage), 'Only show the current installer on the homepage');
+assert.equal(createHash('sha256').update(readFileSync('docs/' + reviewImage)).digest('hex'),
+  '451925d3cde45b908640133cc15fb38d4514e807561f85f31e19fbad60d483ce',
+  'Keep the original review download working until the review is complete');
 const packages = read('docs/downloads/SHA256SUMS.txt').trim().split('\n');
 assert.equal(packages.length,2);
 assert.ok(packages.some(line=>line.endsWith('.dmg')) && packages.some(line=>line.endsWith('.apk')));
