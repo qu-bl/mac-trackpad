@@ -16,10 +16,12 @@ jobs:
           REV: cd389aeb6fe31d2bdf83671fc44815e6abcc487d
         run: |
           set -euo pipefail
-          base="https://raw.githubusercontent.com/qu-bl/mac-trackpad/$REV"
-          curl --fail --retry 4 --silent --show-error -O "$base/downloads/MinimalTrackpad-1.0-136.apk"
-          curl --fail --retry 4 --silent --show-error -O "$base/docs/downloads/TouchMac-1.0-136.dmg"
-          curl --fail --retry 4 --silent --show-error -O "$base/docs/downloads/SHA256SUMS.txt"
+          git init --quiet source
+          git -C source fetch --no-tags --depth 1 https://github.com/qu-bl/mac-trackpad.git "$REV"
+          test "$(git -C source rev-parse FETCH_HEAD)" = "$REV"
+          git -C source show "$REV:downloads/MinimalTrackpad-1.0-136.apk" > MinimalTrackpad-1.0-136.apk
+          git -C source show "$REV:docs/downloads/TouchMac-1.0-136.dmg" > TouchMac-1.0-136.dmg
+          git -C source show "$REV:docs/downloads/SHA256SUMS.txt" > SHA256SUMS.txt
           sha256sum --check --strict SHA256SUMS.txt
           cat > notes.md <<'RELEASE_NOTES'
           ## 五指听写与十指键盘
