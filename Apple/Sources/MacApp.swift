@@ -245,7 +245,7 @@ private enum MacPanelLink: Equatable {
     }
     var label:String {
         switch self {
-        case .searching:"正在寻找已登记的设备"
+        case .searching:"请用数据线连接"
         case .permission:"已连接，等待 macOS 输入授权"
         case .usb:"USB 已连接"
         case .wifi:"Wi-Fi 已连接"
@@ -254,7 +254,7 @@ private enum MacPanelLink: Equatable {
     }
     var caption:String {
         switch self {
-        case .searching:"正在寻找已登记的设备"
+        case .searching:"请用数据线连接"
         case .permission:"已连接 · 需要辅助功能权限"
         case .usb:"USB 有线已连接"
         case .wifi:"Wi-Fi 已连接"
@@ -1086,7 +1086,7 @@ private struct PermissionSettingsVisit {
 @MainActor final class MacModel: ObservableObject {
     static let shared = MacModel()
     private let log = Logger(subsystem:"io.bolin.minimaltrackpad.mac",category:"USB")
-    @Published private(set) var info = "正在寻找已登记的设备"
+    @Published private(set) var info = "请用数据线连接"
     @Published private(set) var ready = false
     @Published private(set) var hasInputAccess = CGPreflightPostEventAccess()
     @Published fileprivate var hasOpenedInputSettings=false
@@ -1097,84 +1097,88 @@ private struct PermissionSettingsVisit {
     fileprivate var reopenAfterPermissionVisit:(()->Void)?
     @Published fileprivate var visualLink:MacPanelLink = .searching
     private let pointer = Pointer()
-    private var link: DirectUSB?
-    private var mobileRoutes:[ControllerPlatform:HostInputSource]=[:]
-    #if !PAD_APPLE_COMPANION
-    @MainActor private final class MobileSlot {
-        let platform:ControllerPlatform
-        let cable:HostInputSource
-        let radio:HostInputSource
-        let bluetooth:HostInputSource
-        var awaitingUSB:Bool {
-            get { UserDefaults.standard.bool(forKey:"controllerAwaitingUSB."+platform.rawValue) }
-            set { UserDefaults.standard.set(newValue,forKey:"controllerAwaitingUSB."+platform.rawValue) }
-        }
+    // A slot exists while an app is connecting over USB or has completed USB trust.
+    // A pending slot never participates in Wi-Fi/Bluetooth or input routing.
+    @MainActor private final class Slot {
+        let record:TrustedController
+        var trusted:Bool
+        var attachment:String?
+        var lastSeen=Date()
+        var apple:PadPairRecord?
+        var direct:DirectUSB?
+        var usbRetry=Date.distantPast
+        var platform:ControllerPlatform {record.platform}
+        var cable:HostInputSource {platform == .apple ? .appleCable : (platform == .harmony ? .harmonyCable:.androidCable)}
+        var radio:HostInputSource {platform == .apple ? .appleWireless : (platform == .harmony ? .harmonyWireless:.androidWireless)}
+        #if !PAD_APPLE_COMPANION
+        var bluetooth:HostInputSource {platform == .harmony ? .harmonyBluetooth:.androidBluetooth}
         var identity:AndroidWiFiIdentity?
         var wireless:AndroidWiFiHost?
         var usb:AndroidHostUSB?
         var wifiRetry=Date.distantPast
-        var usbRetry=Date.distantPast
-        var pendingNotice:String?
-        init(_ platform:ControllerPlatform) {
-            self.platform=platform
-            cable=platform == .harmony ? .harmonyCable:.androidCable
-            radio=platform == .harmony ? .harmonyWireless:.androidWireless
-            bluetooth=platform == .harmony ? .harmonyBluetooth:.androidBluetooth
+        #endif
+        init(_ record:TrustedController,trusted:Bool) {
+            self.record=record;self.trusted=trusted
+        }
+        func stopCable() {
+            direct?.stop();direct=nil
+            #if !PAD_APPLE_COMPANION
+            usb?.stop();usb=nil
+            #endif
         }
         func stop(){
-            usb?.stop();usb=nil
+            stopCable();apple=nil
+            #if !PAD_APPLE_COMPANION
             wireless?.stop();wireless=nil;identity=nil
-            wifiRetry = .distantPast;usbRetry = .distantPast;pendingNotice=nil
+            #endif
         }
     }
-    private let mobile:[ControllerPlatform:MobileSlot]=[.android:MobileSlot(.android),.harmony:MobileSlot(.harmony)]
-    private lazy var mobileBLE=MobileBluetoothHost { [weak self] platform,frame in
-        guard let self,let slot=self.mobile[platform] else{return}
-        self.receiveMobile(frame,slot:slot,source:slot.bluetooth)
-    }
-    private func refreshBluetooth() {
-        var keys=[ControllerPlatform:Data]()
-        for (platform,slot) in mobile where trustedController(platform) != nil && !slot.awaitingUSB {
-            keys[platform]=slot.identity?.token
-        }
-        mobileBLE.update(keys)
-    }
-    private func showCableNotice(_ slot:MobileSlot) {
-        guard mobileRoutes[slot.platform]==nil else{return}
-        let text="已识别"+slot.platform.display+" USB 配件。请打开触控板，如有提示请允许访问。"
-        slot.pendingNotice=text
-        controllerMessage=text
-    }
-    private func drop(_ slot:MobileSlot,_ source:HostInputSource) {
-        guard mobileRoutes[slot.platform]==source else{return}
-        mobileRoutes[slot.platform]=nil
+    private var slots=[String:Slot]()
+    private var owners=[ControllerPlatform:String]()
+    private var mobileRoutes=[ControllerPlatform:HostInputSource]()
+    private func drop(_ slot:Slot,_ source:HostInputSource) {
+        guard owners[slot.platform]==slot.record.id,mobileRoutes[slot.platform]==source else{return}
+        owners[slot.platform]=nil;mobileRoutes[slot.platform]=nil
         lost(source)
         syncAccess()
     }
-    private func receiveMobile(_ data:Data,slot:MobileSlot,source:HostInputSource) {
-        let platform=slot.platform
-        guard running,trustedController(platform) != nil,source.canReplace(mobileRoutes[platform]) else{return}
-        if slot.awaitingUSB {
-            // The accessory has to return a valid frame before enabling either radio.
-            guard source==slot.cable else{return}
-            slot.awaitingUSB=false
-            refreshMobile()
+    private func receive(_ data:Data,slot:Slot,source:HostInputSource) {
+        guard running,slots[slot.record.id]===slot else{return}
+        if !slot.trusted {
+            guard source==slot.cable,slot.attachment != nil,slot.record.confirmsUSB(data) else{return}
+            slot.trusted=true
+            store.records.append(slot.record)
+            store.cleanup.remove(slot.record.credential)
+            saveTrust()
         }
-        if mobileRoutes[platform] != source {
-            freshness[source]=Date()
-            if let previous=mobileRoutes[platform] {lost(previous)}
+        let platform=slot.platform
+        let old=mobileRoutes[platform]
+        guard source.canReplace(old) else{return}
+        // The first live owner keeps the route. Never interleave presses from
+        // two controllers using the same transport and platform.
+        if old==source && owners[platform] != slot.record.id {return}
+        if old != source {
+            if let old {lost(old)}
+            owners[platform]=slot.record.id
             mobileRoutes[platform]=source
-            if controllerMessage==slot.pendingNotice {controllerMessage=""}
-            slot.pendingNotice=nil
+            freshness[source]=Date()
+            if source == .appleCable {radio?.stop();radioRoute=nil}
             syncAccess()
         }
         accept(data,from:source)
     }
-    private func startWiFi(_ slot:MobileSlot) throws {
+    #if !PAD_APPLE_COMPANION
+    private lazy var mobileBLE=MobileBluetoothHost { [weak self] platform,token,frame in
+        guard let self,let slot=self.slots.values.first(where:{
+            $0.platform==platform && $0.trusted && $0.identity?.token==token
+        }) else{return}
+        self.receive(frame,slot:slot,source:slot.bluetooth)
+    }
+    private func startWiFi(_ slot:Slot) throws {
         guard slot.wireless==nil,let identity=slot.identity else{throw CocoaError(.fileReadUnknown)}
         let service=AndroidWiFiHost()
         try service.start(identity:identity,frames:{ [weak self,weak slot] data in
-            if let slot {self?.receiveMobile(data,slot:slot,source:slot.radio)}
+            if let slot {self?.receive(data,slot:slot,source:slot.radio)}
         },disconnected:{ [weak self,weak slot] in
             if let slot {self?.drop(slot,slot.radio)}
         },closed:{ [weak self,weak slot] in
@@ -1184,44 +1188,20 @@ private struct PermissionSettingsVisit {
         })
         slot.wireless=service
     }
-    private func startCable(_ slot:MobileSlot,serial:String,identity:AndroidWiFiIdentity) {
-        let host=AndroidHostUSB(opened:{[weak self,weak slot] in
-            if let slot {self?.showCableNotice(slot)}
-        },frames:{[weak self,weak slot] data in
-            if let slot {self?.receiveMobile(data,slot:slot,source:slot.cable)}
+    private func startCable(_ slot:Slot,serial:String,identity:AndroidWiFiIdentity) {
+        let host=AndroidHostUSB(frames:{[weak self,weak slot] data in
+            if let slot {self?.receive(data,slot:slot,source:slot.cable)}
         },offline:{[weak self,weak slot] in
             if let slot {self?.drop(slot,slot.cable)}
         },closed:{[weak self,weak slot] in
             guard let self,let slot else{return}
             slot.usb=nil
-            if self.controllerMessage==slot.pendingNotice {self.controllerMessage="";slot.pendingNotice=nil}
             self.drop(slot,slot.cable)
         })
         do {try host.start(serial:serial,enroll:identity.enroll);slot.usb=host}
         catch {log.error("MOBILE_USB_START_FAILED")}
     }
     #endif
-    private func refreshMobile(){
-        #if !PAD_APPLE_COMPANION
-        let now=Date()
-        for (platform,slot) in mobile where trustedController(platform) != nil {
-            if slot.identity==nil && now>=slot.wifiRetry {
-                do {slot.identity=try AndroidWiFiIdentity.load(for:platform)}
-                catch {slot.wifiRetry=now.addingTimeInterval(6);log.error("MOBILE_IDENTITY_LOAD_FAILED")}
-            }
-            if !slot.awaitingUSB,slot.identity != nil,slot.wireless==nil,now>=slot.wifiRetry {
-                slot.wifiRetry=now.addingTimeInterval(6)
-                do {try startWiFi(slot)}
-                catch {log.error("MOBILE_WIFI_START_FAILED")}
-            }
-            if slot.usb==nil,let serial=trustedController(platform),let identity=slot.identity,now>=slot.usbRetry {
-                slot.usbRetry=now.addingTimeInterval(2)
-                startCable(slot,serial:serial,identity:identity)
-            }
-        }
-        refreshBluetooth()
-        #endif
-    }
     private var arbiter=InputArbiter()
     private var freshness:[HostInputSource:Date]=[:]
     private var inputWitness=Set<HostInputSource>()
@@ -1326,11 +1306,6 @@ private struct PermissionSettingsVisit {
             guard down ? heldKeys.press(code) : heldKeys.release(code) else{return}
             pointer.remoteKeyboardMods=heldKeys.modifiers
             postKeyboard(code,down:down,mods:heldKeys.modifiers,modifier:(PadKey.byCode[code]?.flag ?? 0) != 0)
-            #if LOCAL_CONNECTION_CHECK
-            if source == .harmonyCable || source == .harmonyWireless || source == .harmonyBluetooth {
-                UserDefaults.standard.set(true,forKey:"TouchMac88Keyboard."+String(describing:source))
-            }
-            #endif
             if down {lightKey(code,minimum:.milliseconds(80))}
             else if keyLights[code]==nil {litKeyCodes.remove(code)}
             if previous != heldKeys.repeatKey {scheduleKeyRepeat()}
@@ -1344,138 +1319,133 @@ private struct PermissionSettingsVisit {
         let visualCode = (code==49 && mods==2) ? PadKey.globe.code : code
         lightKey(visualCode,minimum:.milliseconds(130))
     }
-    @Published fileprivate var controllerConfirmationVisible=false
     @Published fileprivate var showControllerList=false
-    @Published fileprivate var discoveredControllers:[ControllerUSBDevice]=[]
     @Published fileprivate var controllerMessage=""
-    private var appleEnrollmentNotice:String?
-    private var nextCredentialAttempt=Date.distantPast
-
-    private func setAppleNotice(_ message:String?) {
-        if let message {
-            if controllerMessage != message {controllerMessage=message}
-        } else if let notice=appleEnrollmentNotice,controllerMessage==notice {
-            controllerMessage=""
-        }
-        appleEnrollmentNotice=message
-    }
-    @Published fileprivate var connectionCaption="正在寻找已登记的设备"
-    private var knownControllerNames:[String:String]=[:]
-    @Published private var controllerTrust:[String:String]=[:]
+    @Published fileprivate var connectionCaption="请用数据线连接"
+    @Published fileprivate var remembered=[TrustedController]()
+    private var store=ControllerStore()
+    private var gate=USBRemovalGate()
     private var discoveryInProgress=false
-    private static let trustKey="MacTrustedControllers.v1"
-    private func loadControllerTrust(){
-        let defaults=UserDefaults.standard
-        if let saved=defaults.dictionary(forKey:Self.trustKey) as? [String:String]{
-            controllerTrust=saved
-            #if !PAD_APPLE_COMPANION
-            for platform in [ControllerPlatform.android,.harmony] {
-                guard let serial=saved[platform.rawValue],!ControllerUSBRegistry.isUSBSerial(serial) else{continue}
-                // Revocation also stops any listeners and makes a failed erase block reuse.
-                forgetController(platform)
-            }
-            #endif
-            return
-        }
-        defaults.set(controllerTrust,forKey:Self.trustKey)
-    }
-    fileprivate func trustedController(_ platform:ControllerPlatform)->String? {
+    private var nextScan=Date.distantPast
+    private var nextCleanup=Date.distantPast
+    private var scanID=UUID()
+    private func saveTrust(){
+        store.blocked=Array(gate.blocked)
+        store.save()
         #if PAD_APPLE_COMPANION
-        guard platform == .apple else{return nil}
+        let visible=store.records.filter{$0.platform == .apple}
+        #else
+        let visible=store.records
         #endif
-        guard let serial=controllerTrust[platform.rawValue],ControllerUSBRegistry.isUSBSerial(serial) else{return nil}
-        return serial
+        if remembered != visible {remembered=visible}
     }
-    private static func normalizedControllerID(_ value:String)->String {
-        value.replacingOccurrences(of:"-",with:"").lowercased()
+    private func loadControllerTrust(){
+        store=ControllerStore.load()
+        gate=USBRemovalGate(store.blocked)
+        for record in store.records {
+            #if PAD_APPLE_COMPANION
+            guard record.platform == .apple else{continue}
+            #endif
+            slots[record.id]=Slot(record,trusted:true)
+        }
+        saveTrust()
+        cleanupCredentials()
     }
-    fileprivate func controllerDisplayName(_ platform:ControllerPlatform)->String {
-        guard let serial=trustedController(platform) else{return platform.display}
-        return knownControllerNames[platform.rawValue+":"+Self.normalizedControllerID(serial)] ?? platform.display
+    // Cleanup includes any unconfirmed handshake interrupted by a previous exit.
+    // The queue stores only an opaque account, never the removed serial or secret.
+    private func cleanupCredentials(){
+        let before=store.cleanup
+        let live=Set(slots.values.map{$0.record.credential})
+        for ref in before.subtracting(live) {
+            if ref.platform == .apple {
+                if PadTrust.forgetMacHostRecord(account:ref.keychainAccount) {store.cleanup.remove(ref)}
+            } else {
+                #if !PAD_APPLE_COMPANION
+                do {
+                    try AndroidWiFiIdentity.forgetPairingToken(for:ref.platform,account:ref.account)
+                    store.cleanup.remove(ref)
+                } catch {log.error("CREDENTIAL_CLEANUP_RETRY")}
+                #endif
+            }
+        }
+        if before != store.cleanup {saveTrust()}
+        #if PAD_APPLE_COMPANION
+        let pending=store.cleanup.subtracting(live).filter{$0.platform == .apple}
+        #else
+        let pending=store.cleanup.subtracting(live)
+        #endif
+        let message=pending.isEmpty ? "" : "控制已停用，正在重试清理凭据。"
+        if message != controllerMessage {controllerMessage=message}
+        nextCleanup=Date().addingTimeInterval(8)
+    }
+    private func controllerDisplayName(_ platform:ControllerPlatform)->String {
+        guard let id=owners[platform],let slot=slots[id] else{return platform.display}
+        return slot.record.name
     }
     fileprivate func refreshControllers(){
-        guard !discoveryInProgress else{return}
+        guard running,!discoveryInProgress else{return}
         discoveryInProgress=true
-        let serial=trustedController(.android),harmony=trustedController(.harmony)
-        DispatchQueue.global(qos:.utility).async{[weak self] in
-            let found=ControllerUSBRegistry.discover(enrolledAndroid:serial,enrolledHarmony:harmony)
-            DispatchQueue.main.async{[weak self] in
-                guard let self else{return}
-                if self.discoveredControllers != found {self.discoveredControllers=found}
-                for device in found where !["iPhone / iPad","安卓候选设备","Android Accessory"].contains(device.name) {
-                    let key=device.platform.rawValue+":"+Self.normalizedControllerID(device.serial)
-                    self.knownControllerNames[key]=device.name
-                }
+        nextScan=Date().addingTimeInterval(1)
+        let token=UUID();scanID=token
+        let known=Dictionary(uniqueKeysWithValues:slots.values.filter{$0.platform != .apple}.map{($0.record.serial,$0.platform)})
+        DispatchQueue.global(qos:.utility).async { [weak self] in
+            let found=ControllerUSBRegistry.discover(known:known)
+            DispatchQueue.main.async { [weak self] in
+                guard let self,self.running,self.scanID==token else{return}
                 self.discoveryInProgress=false
-                self.syncAccess()
+                if let found {self.applyUSB(found)}
             }
         }
     }
-    private func resetAppleInput(){
-        setAppleNotice(nil)
-        nextCredentialAttempt = .distantPast
-        generation=UUID();link?.stop();link=nil;radio?.stop();radioRoute=nil
-        connected=false;hasEnrolledPhone=false
-        UserDefaults.standard.set(false,forKey:"wiredPhoneEnrolled")
-        lost(.appleCable);lost(.appleWireless)
+    private func applyUSB(_ devices:[ControllerUSBDevice]) {
+        let now=Date()
+        if !gate.blocked.isEmpty {
+            let count=gate.blocked.count
+            gate.prune(connected:Set(devices.map(\.attachment)))
+            if count != gate.blocked.count {saveTrust()}
+        }
+        for device in devices where gate.allows(device) {
+            let slot:Slot
+            if let current=slots[device.key] {slot=current}
+            else {
+                let record=TrustedController(platform:device.platform,serial:device.serial,name:device.name,account:UUID().uuidString)
+                slot=Slot(record,trusted:false)
+                slots[device.key]=slot
+                store.cleanup.insert(record.credential)
+                saveTrust()
+            }
+            slot.attachment=device.attachment
+            slot.lastSeen=now
+        }
+        for slot in Array(slots.values) where slot.attachment != nil && !devices.contains(where:{$0.key==slot.record.id}) {
+            // Switching to accessory mode briefly removes the original USB entry.
+            guard now.timeIntervalSince(slot.lastSeen) > (slot.platform == .apple ? 1.5:6) else{continue}
+            slot.attachment=nil
+            slot.stopCable()
+            drop(slot,slot.cable)
+            if !slot.trusted {discard(slot)}
+        }
+        refreshTransports()
     }
-    @discardableResult fileprivate func forgetController(_ platform:ControllerPlatform)->Bool{
-        #if PAD_APPLE_COMPANION
-        guard platform == .apple else{return false}
-        #endif
-        controllerTrust.removeValue(forKey:platform.rawValue)
-        UserDefaults.standard.set(controllerTrust,forKey:Self.trustKey)
-        let erased:Bool
-        switch platform {
-        case .apple: resetAppleInput();erased=PadTrust.forgetMacHostRecord()
-        case .android,.harmony:
-            #if PAD_APPLE_COMPANION
-            return false
-            #else
-            mobile[platform]?.stop()
-            refreshBluetooth()
-            if let old=mobileRoutes.removeValue(forKey:platform) {lost(old)}
-            do{try AndroidWiFiIdentity.forgetPairingToken(for:platform);erased=true}catch{erased=false}
-            #endif
-        }
-        controllerMessage=erased ? "已移除，重新连接前须先登记。" : "已经断开控制，但旧凭据未能清除；暂不允许重新登记。"
-        if !erased{UserDefaults.standard.set(true,forKey:"controllerRevokePending."+platform.rawValue)}
-        else{UserDefaults.standard.removeObject(forKey:"controllerRevokePending."+platform.rawValue)}
-        syncAccess();return erased
-    }
-    fileprivate func registerController(_ d:ControllerUSBDevice){
-        guard discoveredControllers.contains(d) else{controllerMessage="设备已离开 USB；请重新插线。";return}
-        guard d.platform != .apple || d.detection=="Apple USB" else{
-            controllerMessage="请先解锁 iPhone，并在手机上选择信任此 Mac。";return
-        }
-        guard ControllerUSBRegistry.isUSBSerial(d.serial) else{return}
-        if trustedController(d.platform)==d.serial{return}
-        if trustedController(d.platform) != nil || UserDefaults.standard.bool(forKey:"controllerRevokePending."+d.platform.rawValue){
-            guard forgetController(d.platform) else{return}
-        }
-        #if !PAD_APPLE_COMPANION
-        if let slot=mobile[d.platform] {
-            // Never reuse a stray credential left by a cancelled or interrupted registration.
-            do {try AndroidWiFiIdentity.forgetPairingToken(for:d.platform)}
-            catch {controllerMessage="旧凭据未能清除，无法登记。";return}
-            slot.awaitingUSB=true
-        }
-        #endif
-        controllerTrust[d.platform.rawValue]=d.serial
-        UserDefaults.standard.set(controllerTrust,forKey:Self.trustKey)
-        let notice="已登记 "+d.name+"，正在建立 USB 连接。"
-        if d.platform == .apple {
-            setAppleNotice(notice)
-            nextCredentialAttempt = .distantPast
-            beginTransport()
-        } else {
-            controllerMessage=notice
-            #if !PAD_APPLE_COMPANION
-            mobile[d.platform]?.pendingNotice=notice
-            #endif
-            refreshMobile()
-        }
+    private func discard(_ slot:Slot) {
+        slots[slot.record.id]=nil
+        if let source=mobileRoutes[slot.platform] {drop(slot,source)}
+        slot.stop()
+        store.records.removeAll{$0.id==slot.record.id}
+        store.cleanup.insert(slot.record.credential)
+        saveTrust()
+        refreshTransports()
+        cleanupCredentials()
         syncAccess()
+    }
+    fileprivate func forgetController(_ record:TrustedController){
+        guard let slot=slots[record.id],slot.record==record else{return}
+        // The accessory may have changed USB identity since the previous poll.
+        // Invalidate any in-flight discovery result before dropping the owner.
+        scanID=UUID();discoveryInProgress=false
+        gate.remove(slot.attachment)
+        gate.remove(ControllerUSBRegistry.currentAttachment(record))
+        discard(slot)
     }
     private var contactSnapshotSources=Set<HostInputSource>()
     private var contactSnapshotOwner:HostInputSource?
@@ -1487,85 +1457,102 @@ private struct PermissionSettingsVisit {
     }
 
     private var timer: Timer?
-    private var connected = false // wired only
     private var radioRoute:String?
     private var radio:PadWireless?
-    private var hasEnrolledPhone=UserDefaults.standard.bool(forKey:"wiredPhoneEnrolled")
-    private var generation = UUID()
-    private var running = false
+    private var running=false
     func start() {
-        guard !running else { return }
+        guard !running else{return}
         running=true
         loadControllerTrust()
-        if trustedController(.apple)==nil{hasEnrolledPhone=false}
         flashConnectionCaption(for:.searching)
-        refreshControllers()
         radio=PadWireless(host:true,onState:{[weak self] route in
-            guard let self,self.running,!self.connected else{return}
-            self.lost(.appleWireless)
+            guard let self,self.running else{return}
             self.radioRoute=route
-            if route != nil {self.freshness[.appleWireless]=Date()}
-            self.syncAccess()
+            if route==nil,let owner=self.owners[.apple],let slot=self.slots[owner] {
+                self.drop(slot,.appleWireless)
+            }
         },onFrame:{[weak self] frame in
-            guard let self,self.running,!self.connected,self.radioRoute != nil else{return}
-            self.accept(frame,from:.appleWireless)
+            guard let self,let id=self.radio?.activeID,
+                  let slot=self.slots.values.first(where:{$0.trusted && $0.apple?.id==id}) else{return}
+            self.receive(frame,slot:slot,source:.appleWireless)
         })
-        startRadioIfTrusted()
-        log.notice("USB_AUTO_START")
-        beginTransport()
-        refreshMobile()
+        refreshControllers()
+        refreshTransports()
         timer=Timer.scheduledTimer(withTimeInterval:0.4,repeats:true){[weak self] _ in
             Task { @MainActor in self?.tick() }
         }
     }
-    private func beginTransport() {
-        guard link==nil,let udid=trustedController(.apple),Date()>=nextCredentialAttempt else{return}
-        // A connection without a pairing record cannot finish first-run enrollment.
-        // Retry from tick instead of starting a worker with a permanent empty greeting.
-        guard let enrollment=PadTrust.host() else {
-            nextCredentialAttempt=Date().addingTimeInterval(10)
-            setAppleNotice("暂时无法读取配对凭据。请解锁钥匙串，将自动重试。")
-            return
-        }
-        if nextCredentialAttempt != .distantPast {
-            nextCredentialAttempt = .distantPast
-            setAppleNotice("配对凭据已就绪，请插线并打开手机或平板上的 App。")
-        }
-        let token=UUID(); generation=token
-        let l=DirectUSB(); link=l
+    private func startApple(_ slot:Slot,_ record:PadPairRecord){
+        let direct=DirectUSB()
+        slot.direct=direct
         do {
-            try l.start(enrollment,udid:udid) { [weak self] tag,data in
-                guard let self,self.generation==token,self.running else {return}
+            try direct.start(record,udid:slot.record.serial) { [weak self,weak slot,weak direct] tag,data in
+                guard let self,let slot,let direct,slot.direct===direct,self.running else{return}
                 switch tag {
-                case 0:
-                    self.log.notice("USB_DISCONNECTED")
-                    self.lost(.appleCable);self.connected=false;self.radioRoute=nil;self.startRadioIfTrusted();self.syncAccess()
-                case 1:
-                    self.log.notice("USB_CONNECTED")
-                    self.lost(.appleWireless);self.connected=true;self.radioRoute=nil;self.radio?.stop()
-                    self.freshness[.appleCable]=Date();self.syncAccess()
-                case 2:
-                    guard self.connected else{return}
-                    self.accept(data,from:.appleCable)
+                case 0:self.drop(slot,.appleCable)
+                case 1:break // socket open is not a completed USB exchange
+                case 2:self.receive(data,slot:slot,source:.appleCable)
                 default:
-                    self.connected=false; self.radioRoute=nil
-                    self.lost(.appleCable);self.link=nil;self.startRadioIfTrusted();self.syncAccess()
-                    if self.mobileRoutes.isEmpty {self.info="正在重启 iPhone USB 连接"}
+                    slot.direct=nil
+                    self.drop(slot,.appleCable)
                 }
             }
-        } catch { log.error("USB_HELPER_START_FAILED: \(error.localizedDescription, privacy:.public)");link=nil; info="正在重试 USB 连接" }
+        } catch {slot.direct=nil;log.error("USB_HELPER_START_FAILED")}
     }
-    private func startRadioIfTrusted(){
-        if hasEnrolledPhone && !connected {radio?.start()}
+    private func refreshTransports(){
+        guard running else{return}
+        let now=Date()
+        #if !PAD_APPLE_COMPANION
+        var keys=[ControllerPlatform:[Data]]()
+        #endif
+        for slot in slots.values {
+            let record=slot.record
+            if slot.platform == .apple {
+                if slot.apple==nil,now>=slot.usbRetry {
+                    slot.apple=PadTrust.host(account:record.credential.keychainAccount,create:slot.attachment != nil)
+                    if slot.apple==nil {slot.usbRetry=now.addingTimeInterval(5)}
+                }
+                if slot.attachment != nil,slot.direct==nil,let pair=slot.apple,now>=slot.usbRetry {
+                    slot.usbRetry=now.addingTimeInterval(2)
+                    startApple(slot,pair)
+                }
+                continue
+            }
+            #if !PAD_APPLE_COMPANION
+            if slot.identity==nil,now>=slot.wifiRetry {
+                do {slot.identity=try AndroidWiFiIdentity.load(for:slot.platform,account:record.account)}
+                catch {slot.wifiRetry=now.addingTimeInterval(6);log.error("MOBILE_IDENTITY_LOAD_FAILED")}
+            }
+            guard let identity=slot.identity else{continue}
+            if slot.attachment != nil,slot.usb==nil,now>=slot.usbRetry {
+                slot.usbRetry=now.addingTimeInterval(2)
+                startCable(slot,serial:record.serial,identity:identity)
+            }
+            guard slot.trusted else{continue}
+            // A wired device does not need another permission prompt or a
+            // second listener until it actually switches away from the cable.
+            if mobileRoutes[slot.platform]==slot.cable,owners[slot.platform]==record.id {
+                slot.wireless?.stop();slot.wireless=nil;slot.wifiRetry = .distantPast
+                continue
+            }
+            keys[slot.platform,default:[]].append(identity.token)
+            if slot.wireless==nil,now>=slot.wifiRetry {
+                slot.wifiRetry=now.addingTimeInterval(6)
+                do {try startWiFi(slot)}
+                catch {log.error("MOBILE_WIFI_START_FAILED")}
+            }
+            #endif
+        }
+        #if !PAD_APPLE_COMPANION
+        mobileBLE.update(keys)
+        #endif
+        let records=remembered.compactMap{slots[$0.id]?.apple}
+        radio?.setHostRecords(records)
+        if !records.isEmpty,mobileRoutes[.apple] != .appleCable {radio?.start()}
     }
     private var clickTraceContacts:[HostInputSource:(peak:Int,start:TimeInterval)]=[:]
     private func accept(_ data:Data,from source:HostInputSource) {
-        switch source {
-        case .appleCable:guard connected else{return}
-        case .appleWireless:guard radioRoute != nil && !connected else{return}
-        case .androidCable,.androidWireless,.androidBluetooth:guard mobileRoutes[.android]==source else{return}
-        case .harmonyCable,.harmonyWireless,.harmonyBluetooth:guard mobileRoutes[.harmony]==source else{return}
-        }
+        guard running else{return}
         if data.first==TouchSnapshot.tag {
             guard ready,let points=TouchSnapshot.unpack(data) else{return}
             freshness[source]=Date()
@@ -1584,15 +1571,7 @@ private struct PermissionSettingsVisit {
             return
         }
         guard let (kind,x,y)=Wire.unpack(data) else{return}
-        if kind==9 {
-            guard source == .appleCable,connected else{return}
-            setAppleNotice(nil)
-            if !hasEnrolledPhone {
-                hasEnrolledPhone=true;UserDefaults.standard.set(true,forKey:"wiredPhoneEnrolled")
-                log.notice("WIRED_ENROLLMENT_CONFIRMED")
-            }
-            return
-        }
+        if kind==9 {return}
         freshness[source]=Date()
         if kind==7,keyboardSource==source {
             releaseKeyboardKeys()
@@ -1610,11 +1589,6 @@ private struct PermissionSettingsVisit {
             if decision == .resetThenSend {pointer.stop();feedback.reset()}
             pointer.handle(data)
             if inputWitness.insert(source).inserted {
-                #if LOCAL_CONNECTION_CHECK
-                if source == .harmonyCable || source == .harmonyWireless || source == .harmonyBluetooth {
-                    UserDefaults.standard.set(true,forKey:"TouchMac88Pointer."+String(describing:source))
-                }
-                #endif
                 log.notice("UNIFIED_INPUT source=\(String(describing:source), privacy:.public)")
             }
             if !contactSnapshotSources.contains(source) {feedback.receive(kind,x:x,y:y)}
@@ -1623,12 +1597,15 @@ private struct PermissionSettingsVisit {
     }
     private func tick() {
         guard running else { return }
-        if link == nil {beginTransport()}
-        refreshMobile()
+        if Date()>=nextScan {refreshControllers()}
+        if Date()>=nextCleanup && !store.cleanup.isEmpty {cleanupCredentials()}
         for source in freshness.filter({Date().timeIntervalSince($0.value)>1.5}).map({$0.key}) {
+            if let platform=mobileRoutes.first(where:{$0.value==source})?.key {
+                mobileRoutes[platform]=nil;owners[platform]=nil
+            }
             lost(source)
-            if let platform=mobileRoutes.first(where:{$0.value==source})?.key {mobileRoutes[platform]=nil}
         }
+        refreshTransports()
         syncAccess()
         if permissionVisit.shouldReopen(
             settingsFrontmost:NSWorkspace.shared.frontmostApplication?.bundleIdentifier=="com.apple.systempreferences",
@@ -1637,24 +1614,14 @@ private struct PermissionSettingsVisit {
             reopenAfterPermissionVisit?()
         }
     }
-    #if LOCAL_CONNECTION_CHECK
-    private var lastTestState=""
-    #endif
     private func syncAccess() {
-        let appleRoute=connected ? "USB" : radioRoute
+        let appleRoute=mobileRoutes[.apple].map{$0 == .appleCable ? "USB":(radioRoute ?? "Wi‑Fi")}
         let route=appleRoute ?? mobileRoutes.values.max(by:{$0.priority<$1.priority})?.mobileRoute
         let access=CGPreflightPostEventAccess()
         if hasInputAccess != access {hasInputAccess=access}
         if access && hasOpenedInputSettings {hasOpenedInputSettings=false}
         let allow=route != nil && access
         if !allow && ready {pointer.stop();feedback.reset();arbiter.reset();resetKeyboard()}
-        #if LOCAL_CONNECTION_CHECK
-        let testState="access=\(access),route=\(mobileRoutes[.harmony].map{String(describing:$0)} ?? "none"),ready=\(allow)"
-        if testState != lastTestState {
-            lastTestState=testState
-            UserDefaults.standard.set(testState,forKey:"TouchMac88LinkCheck")
-        }
-        #endif
         let nextVisual=MacPanelLink.status(route:route,ready:allow)
         var endpoints:[String]=[]
         if let appleRoute {
@@ -1664,7 +1631,7 @@ private struct PermissionSettingsVisit {
             guard let source=mobileRoutes[platform] else{continue}
             endpoints.append(MacSectionMetrics.connectionLine(route:source.mobileRoute,device:controllerDisplayName(platform)))
         }
-        let caption=endpoints.isEmpty ? "正在寻找已登记的设备" :
+        let caption=endpoints.isEmpty ? (remembered.isEmpty ? "请用数据线连接":"正在寻找设备") :
             endpoints.joined(separator:"\n") + (allow ? "":"\n需要辅助功能权限")
         let changed=connectionCaption != caption
         if changed {connectionCaption=caption}
@@ -1700,90 +1667,54 @@ private struct PermissionSettingsVisit {
     func stop() {
         captionTask?.cancel();captionTask=nil;showConnectionCaption=false
         permissionVisit=PermissionSettingsVisit()
-        running=false;generation=UUID();timer?.invalidate();timer=nil
+        running=false;scanID=UUID();discoveryInProgress=false
+        timer?.invalidate();timer=nil
         pointer.stop();feedback.reset();arbiter.reset();freshness.removeAll();resetKeyboard()
-        link?.stop();link=nil;radio?.stop();radio=nil;radioRoute=nil
+        radio?.stop();radio=nil;radioRoute=nil
         #if !PAD_APPLE_COMPANION
         mobileBLE.update([:])
-        for slot in mobile.values {slot.stop()}
-        mobileRoutes.removeAll()
         #endif
-        ready=false;connected=false
+        for slot in slots.values {slot.stop()}
+        slots.removeAll();mobileRoutes.removeAll();owners.removeAll()
+        cleanupCredentials()
+        ready=false
     }
 }
 private extension MacModel {
-    var controllerAvailableRows:[ControllerUSBDevice] {
-        discoveredControllers.filter{trustedController($0.platform) != $0.serial}
-    }
-    var controllerRowCount:Int {
-        if controllerConfirmationVisible {return 1}
-        return ControllerPlatform.allCases.filter{trustedController($0) != nil}.count+controllerAvailableRows.count
-    }
     var controllerPanelHeight:CGFloat {
-        MacSectionMetrics.controllerHeight(controllerRowCount,
-            hasMessage:!controllerConfirmationVisible && !controllerMessage.isEmpty)
+        MacSectionMetrics.controllerHeight(remembered.count,hasMessage:!controllerMessage.isEmpty)
     }
 }
 
 private struct ControllerManager:View {
     @ObservedObject var model:MacModel
     let availableWidth:CGFloat
-    private final class Confirmation:ObservableObject {
-        @Published var device:ControllerUSBDevice?
-        @Published var forget:ControllerPlatform?
-    }
-    @StateObject private var pending=Confirmation()
     private static let downloadPage=URL(string:"https://github.com/qu-bl/mac-trackpad#直接安装")!
-    private var confirming:Bool {pending.device != nil || pending.forget != nil}
     var body:some View {
         VStack(alignment:.leading,spacing:8) {
-            if confirming {
-                HStack {
-                    Text(pending.forget != nil ? "移除后须重新登记。" : (pending.device.flatMap{model.trustedController($0.platform)} == nil ? "确认登记这台设备？":"替换后原设备需重新登记。"))
-                        .font(.caption).foregroundStyle(MacPanelText.primary)
-                    Spacer()
-                    Button("取消"){clear()}.buttonStyle(.borderless)
-                    Button(pending.forget != nil ? "移除":"登记",role:pending.forget != nil ? .destructive:nil) {
-                        if let platform=pending.forget {_=model.forgetController(platform)}
-                        else if let device=pending.device {model.registerController(device)}
-                        clear()
-                    }.buttonStyle(.borderless)
-                }.frame(height:27)
-            } else {
-                ScrollView {
-                    VStack(spacing:3) {
-                        ForEach(ControllerPlatform.allCases,id:\.self){ platform in
-                            if let serial=model.trustedController(platform){
-                                row(model.controllerDisplayName(platform), subtitle:serial.hasPrefix("Wi-Fi:") ? "Wi-Fi":"…"+String(serial.suffix(5))) {
-                                    Button("移除",role:.destructive){pending.forget=platform}
-                                        .buttonStyle(.borderless)
-                                }
-                            }
-                        }
-                        ForEach(model.controllerAvailableRows) { device in
-                            row(device.name,subtitle:"…"+device.shortID){
-                                Button(model.trustedController(device.platform)==nil ? "登记":"替换") {pending.device=device}
-                                    .buttonStyle(.borderless)
-                                    .disabled(device.platform == .apple && device.detection != "Apple USB")
-                            }
-                        }
-                        if model.controllerRowCount==0 {
-                            Text("插入数据线登记设备").font(.caption).foregroundStyle(MacPanelText.secondary)
-                                .frame(maxWidth:.infinity,alignment:.leading)
-                                .frame(height:27)
+            ScrollView {
+                VStack(spacing:3) {
+                    ForEach(model.remembered) { record in
+                        row(record.name,subtitle:"…"+String(record.serial.suffix(5))) {
+                            Button("移除",role:.destructive){model.forgetController(record)}
+                                .buttonStyle(.borderless)
                         }
                     }
+                    if model.remembered.isEmpty {
+                        Text("插入数据线，自动连接").font(.caption).foregroundStyle(MacPanelText.secondary)
+                            .frame(maxWidth:.infinity,alignment:.leading).frame(height:27)
+                    }
                 }
-                .frame(maxWidth:.infinity)
-                .frame(height:MacSectionMetrics.controllerRowsHeight(model.controllerRowCount))
-                if !model.controllerMessage.isEmpty {
-                    Text(model.controllerMessage).font(.caption2).foregroundStyle(MacPanelText.secondary).lineLimit(2)
-                        .frame(height:23,alignment:.topLeading)
-                }
+            }
+            .frame(maxWidth:.infinity)
+            .frame(height:MacSectionMetrics.controllerRowsHeight(model.remembered.count))
+            if !model.controllerMessage.isEmpty {
+                Text(model.controllerMessage).font(.caption2).foregroundStyle(MacPanelText.secondary)
+                    .lineLimit(2).frame(height:23,alignment:.topLeading)
             }
             HStack(spacing:3) {
                 Spacer(minLength:0)
-                if ControllerPlatform.allCases.allSatisfy({ model.trustedController($0) == nil }) {
+                if model.remembered.isEmpty {
                     Text("手机或平板还没有安装？").foregroundStyle(MacPanelText.secondary)
                 }
                 Link("前往下载",destination:Self.downloadPage)
@@ -1795,18 +1726,7 @@ private struct ControllerManager:View {
         }
         .padding(.horizontal,13).padding(.vertical,8)
         .frame(width:availableWidth,alignment:.topLeading)
-        .onChange(of:confirming){_,value in model.controllerConfirmationVisible=value}
-        .onDisappear{
-            if model.controllerConfirmationVisible {model.controllerConfirmationVisible=false}
-        }
-        .task {
-            while !Task.isCancelled {
-                model.refreshControllers()
-                try? await Task.sleep(for:.seconds(1))
-            }
-        }
     }
-    private func clear(){pending.device=nil;pending.forget=nil}
     private func row<Action:View>(_ title:String,subtitle:String,@ViewBuilder action:()->Action)->some View{
         HStack(spacing:7) {
             Text(title).font(.system(size:12)).foregroundStyle(MacPanelText.primary).lineLimit(2).layoutPriority(1)
@@ -1875,15 +1795,9 @@ private struct ControllerManager:View {
         if status.button != nil {log.notice("MENU_BAR_ITEM_CREATED")}
         model.start()
         #if DEBUG
-        #if LOCAL_CONNECTION_CHECK
-        // Local QA build only. Do not record device IDs, input events or credentials.
-        UserDefaults.standard.set(model.hasInputAccess,forKey:"TouchMac88Preflight")
-        let presentManager=true
-        #else
         let presentManager=ProcessInfo.processInfo.arguments.contains("--show-controller-manager")
-        #endif
         if ProcessInfo.processInfo.arguments.contains("--connection-check") {
-            let status="TouchMac inputAccess=\(model.hasInputAccess) registered=\(ControllerPlatform.allCases.filter{model.trustedController($0) != nil}.map{ $0.rawValue }.joined(separator:","))\n"
+            let status="TouchMac inputAccess=\(model.hasInputAccess) registered=\(model.remembered.map{ $0.platform.rawValue }.joined(separator:","))\n"
             try? FileHandle.standardOutput.write(contentsOf:Data(status.utf8))
         }
         if presentManager {

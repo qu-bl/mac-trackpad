@@ -40,7 +40,7 @@ final class Connections implements Transport.Observer {
     private Transport.Wifi wifi;
     private BluetoothTransport bluetooth;
     private volatile Transport current;
-    private long nextWifi, nextUsb, nextBle, discoveryBegan, usbBegan, wifiBegan;
+    private long permissionDue, nextWifi, nextUsb, nextBle, discoveryBegan, usbBegan, wifiBegan;
     private int cursor, bluetoothCursor;
     private static final String ASKED_NEARBY = "asked_nearby_devices";
     private static final int NEARBY_PERMISSION = 132;
@@ -126,7 +126,7 @@ final class Connections implements Transport.Observer {
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             if (UsbManager.ACTION_USB_ACCESSORY_DETACHED.equals(i.getAction())) {
-                asked = false; closeUsb(); publish(); tryWifi();
+                asked = false; permissionDue = 0; closeUsb(); publish(); tryWifi();
             } else if (PERMIT.equals(i.getAction()) && running) scanUsb();
         }
     };
@@ -136,14 +136,17 @@ final class Connections implements Transport.Observer {
         nextUsb = now() + 850;
         try {
             UsbAccessory[] found = manager.getAccessoryList();
-            if (found == null || found.length == 0) { asked = false; return; }
+            if (found == null || found.length == 0) { permissionDue = 0; return; }
             for (UsbAccessory a : found) {
                 if (!"BolinLab".equals(a.getManufacturer()) || !"MacTrackpadUSBProbe".equals(a.getModel())
                         || !"1".equals(a.getVersion())) continue;
                 // Never trust extras from an intent. The active accessory and its permission
                 // are checked with UsbManager on every connection attempt.
                 if (!manager.hasPermission(a)) {
-                    if (!asked) {
+                    // Let Android finish its accessory-open dialog before using the
+                    // explicit permission API. Detach starts a new permission cycle.
+                    if (permissionDue == 0) permissionDue = now() + 1000;
+                    if (!asked && now() >= permissionDue && activity.hasWindowFocus()) {
                         asked = true;
                         Intent reply = new Intent(PERMIT).setPackage(activity.getPackageName());
                         manager.requestPermission(a, PendingIntent.getBroadcast(activity, 1, reply,
@@ -151,6 +154,7 @@ final class Connections implements Transport.Observer {
                     }
                     return;
                 }
+                permissionDue = 0;
                 ParcelFileDescriptor fd = manager.openAccessory(a);
                 if (fd == null) return;
                 usbBegan = now();
@@ -162,7 +166,7 @@ final class Connections implements Transport.Observer {
     }
 
     private void startDiscovery() {
-        if (!running || nsd == null || discovery != null || known.isEmpty()) return;
+        if (!running || usb != null || nsd == null || discovery != null || known.isEmpty()) return;
         discoveryBegan = now();
         Discovery d = new Discovery();
         discovery = d;
@@ -251,6 +255,8 @@ final class Connections implements Transport.Observer {
         try {
             if (activity.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED ||
                     activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                if (permissionDue != 0 || wifi != null || resolving ||
+                        (discovery != null && now() - discoveryBegan < 5000)) return;
                 SharedPreferences prefs = activity.getPreferences(Context.MODE_PRIVATE);
                 if (!prefs.getBoolean(ASKED_NEARBY, false)) {
                     prefs.edit().putBoolean(ASKED_NEARBY, true).apply();
@@ -291,14 +297,14 @@ final class Connections implements Transport.Observer {
             // Only a live Android Open Accessory can introduce or replace credentials.
             if (t == usb) {
                 if (!Wire.validPair(enrollment)) { closeUsb(); return; }
-                closeWifi(); closeBluetooth();
+                stopDiscovery(); closeWifi(); closeBluetooth();
                 byte[] pin = Arrays.copyOf(enrollment, 32);
                 known.removeIf(p -> Arrays.equals(pin, Arrays.copyOf(p, 32)));
                 known.add(0, enrollment);
                 while (known.size() > 8) known.remove(known.size() - 1);
                 vault.execute(() -> {
                     if (!store.add(enrollment)) ui.post(() -> {
-                        if (!destroyed) listener.notice("此设备暂时无法保存配对，请稍后重新连接。");
+                        if (!destroyed) listener.notice("已连接，但无法记住这台电脑。下次使用时请插入数据线。");
                     });
                 });
             } else if (enrollment != null || known.isEmpty()) {

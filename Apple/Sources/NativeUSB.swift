@@ -98,8 +98,8 @@ private final class PadUSBWorker:@unchecked Sendable {
     private var stream:PadUSBMux?
     private var running:Bool {lock.withLock{!cancelled}}
     func stop(){lock.withLock{cancelled=true;stream?.interrupt()}}
-    func pump(serial:String,enrollment:Data?,emit:@escaping (UInt8,Data)->Void) {
-        let hello=enrollment.map{Data([0x51])+$0} ?? Data([0x50])
+    func pump(serial:String,enrollment:Data,emit:@escaping (UInt8,Data)->Void) {
+        let hello=Data([0x51])+enrollment
         while running {
             var connected=false
             do {
@@ -119,9 +119,9 @@ private final class PadUSBWorker:@unchecked Sendable {
 
 @MainActor final class DirectUSB {
     private var worker:PadUSBWorker?
-    func start(_ enrollment:PadPairRecord?,udid:String,_ callback:@escaping (UInt8,Data)->Void)throws {
-        guard worker==nil,!udid.isEmpty,enrollment == nil || enrollment?.wired.count==48 else{throw PadUSBMux.Failure.noMatchingDevice}
-        let current=PadUSBWorker(),bytes=enrollment?.wired
+    func start(_ enrollment:PadPairRecord,udid:String,_ callback:@escaping (UInt8,Data)->Void)throws {
+        guard worker==nil,!udid.isEmpty,enrollment.wired.count==48 else{throw PadUSBMux.Failure.noMatchingDevice}
+        let current=PadUSBWorker(),bytes=enrollment.wired
         worker=current
         let deliver:(UInt8,Data)->Void = { [weak self,weak current] tag,data in
             DispatchQueue.main.async { [weak self,weak current] in

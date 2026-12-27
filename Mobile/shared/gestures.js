@@ -423,6 +423,15 @@
       if (final) fire(final[0], final[1]);
       else if (candidate && settled && settled[0] === candidate[0] && settled[1] === candidate[1])
         fire(settled[0], settled[1]);
+      // A short lift can finish before the tablet's system desktop swipe.
+      // Require all four fingers to travel together. A cancelled touch never finishes.
+      else if (!candidate && options.shortSwipe?.() && abs(dx) >= 22 &&
+          abs(dx) >= 2 * abs(dy) && abs(delta) <= 6 && abs(scale) < .10 &&
+          Array.from(active.values()).every(point => {
+            const start = origins.get(point.id);
+            const travel = (point.x - start.x) * Math.sign(dx);
+            return travel >= 16 && abs(point.y - start.y) <= travel * .65;
+          })) fire('spaces', Math.sign(dx));
       candidate = null;
     }
     function finish(removed, t) {

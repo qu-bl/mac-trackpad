@@ -43,27 +43,6 @@ h1,h2,h3,p{margin:0}button svg{display:block} [hidden]{display:none!important}
 #indicator svg{display:block;width:100%;fill:none;stroke:currentColor;stroke-width:4.5px;stroke-linecap:round;stroke-linejoin:round}
 #indicator.show{animation:blink 5.04s ease-in-out both}@keyframes blink{0%,100%{opacity:0}10%,86%{opacity:1}}
 #paper{width:100%;height:100%;pointer-events:none;z-index:1}
-#support{animation:light .24s ease-out both;overflow-y:auto;scrollbar-width:none}
-#support .supportCenter{width:min(100%,360px)}
-#price{font-weight:650;font-size:clamp(36px,19.2vw,78px);font-variant-numeric:tabular-nums;line-height:1.15;letter-spacing:-.034em;font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif}
-#support.missing #price{font-size:34px}
-#subline{font-size:17px;line-height:1.4;font-weight:500;color:#ffffffb5;padding-top:4px;min-height:28px}
-#purchase{position:relative;isolation:isolate;display:grid;place-items:center;margin-top:34px;width:min(248px,90%);height:52px;color:#000;font-size:17px;font-weight:600;transition:transform .32s}
-#purchase:active{transform:scale(.96)}#base,#halo,#ringA,#ringB,#heart,#thanks{position:absolute;pointer-events:none;grid-area:1/1}
-#base{width:100%;height:100%;border-radius:99px;background:white;z-index:-1}
-#heart,#thanks,#halo,#ringA,#ringB{opacity:0}#heart{width:40px;height:38px}#thanks{display:flex;line-height:1.1;transform:translateX(13px)}#thanks span{width:17px}
-#ringA,#ringB,#halo{border-radius:50%;z-index:-2}#halo{background:radial-gradient(circle,#ff2d5580 9%,#ff2d5521 30%,transparent 70%);width:248px;height:248px}
-#why{display:block;width:100%;text-decoration:underline;text-underline-offset:2px;color:#ffffffad;font-size:15px;font-weight:500}
-#message{font-size:15px;line-height:1.5;color:#ffffffb0}#message:empty{display:none}
-.supportBottom{flex-direction:column;align-items:center;min-height:84px;width:100%}
-#support:before{min-height:84px}
-#continue{font-size:13px;color:#ffffff8e;flex:1;min-height:40px;width:100%}
-#footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:clamp(6px,3.6vw,16px);font-weight:500;color:#ffffffa1}
-#footer,#footer button{font-size:clamp(11px,3.6vw,15px);color:#ffffffa1;white-space:nowrap}
-#note{text-shadow:0 0 3px #ffffff4d;color:#ffffffc2;line-height:44px}
-#build{text-decoration:underline;text-underline-offset:2px}
-#support.paid #why,#support.paid #continue,#support.paid #footer button{visibility:hidden;pointer-events:none}
-#support.paid #note{position:absolute;left:0;right:0;text-align:center}
 #cover{display:flex;align-items:flex-end;justify-content:center;z-index:8;background:#0006;animation:light .2s both}
 #sheet{width:min(100%,540px);max-height:min(85%,620px);background:#1d1d21;overflow:auto;overscroll-behavior:contain;border-radius:30px 30px 0 0;padding:0 22px calc(28px + var(--bottom));color:#fffc;line-height:1.57;font-size:15px;animation:up .28s ease-out both}
 #sheet,#sheet button{text-align:left}
@@ -80,9 +59,8 @@ h1,h2,h3,p{margin:0}button svg{display:block} [hidden]{display:none!important}
   .page{padding-top:calc(8px + var(--top));padding-bottom:calc(8px + var(--bottom))}
   #welcome h1{font-size:min(60px,15vh)}#welcome h2{font-size:min(43px,11vh)}.links{gap:9px;margin-top:8px}.links img{width:21px;height:21px}
   #lesson{padding-top:calc(1px + var(--top));padding-bottom:calc(8px + var(--bottom))}#lessonHeading{font-size:36px}#directions{margin-top:5px}
-  #price{font-size:clamp(44px,17vh,66px)}#purchase{margin-top:14px;height:48px}#support:before{min-height:0;flex:1}.supportBottom{min-height:76px}#continue{min-height:32px}
   #connectionState{font-size:15px}
 }
-@media (max-height:336px){#price{font-size:44px}#why{min-height:35px}#purchase{margin-top:9px;height:44px}#subline{font-size:14px}.connectText h2{font-size:25px}}
-@media (max-width:345px){#footer{column-gap:7px}#footer,#footer button{font-size:11px}#sheet header{font-size:14px}#subline{font-size:14px}}
+@media (max-height:336px){.connectText h2{font-size:25px}}
+@media (max-width:345px){#sheet header{font-size:14px}}
 @media (prefers-reduced-motion:reduce){*,*:before{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important}}

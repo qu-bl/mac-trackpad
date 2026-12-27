@@ -9,7 +9,7 @@ function source(name) {
     .replace(/^import .*;$/gm, '');
 }
 const modules = ['Wire','Credential','Discovery','Bluetooth','Link'].map(source).join('\n');
-const preload = 'const { common, mdns, socket, util, cryptoFramework, asset, usbManager, fs, canIUse, abilityAccessCtrl, ble, constant } = globalThis.Kit;\n';
+const preload = 'const { preferences, common, mdns, socket, util, cryptoFramework, asset, usbManager, fs, canIUse, abilityAccessCtrl, ble, constant } = globalThis.Kit;\n';
 const src = stripTypeScriptTypes(preload + modules, {mode:'transform'});
 const next = () => new Promise(resolve => setImmediate(resolve));
 const sha = data => createHash('sha256').update(data).digest();
@@ -95,7 +95,13 @@ const ble={
     };
   }
 };
+const choices=new Map();
 globalThis.Kit = {
+  preferences:{getPreferencesSync:()=>({
+    getSync:(key,fallback)=>choices.get(key)??fallback,
+    putSync:(key,value)=>choices.set(key,value),
+    async flush(){}
+  })},
   ble,constant:{ProfileConnectionState:{STATE_CONNECTED:2,STATE_DISCONNECTED:0}},
   abilityAccessCtrl:{GrantStatus:{PERMISSION_GRANTED:0},createAtManager(){return {
     checkAccessTokenSync:()=>granted?0:-1,
@@ -156,6 +162,9 @@ try {
   list=[];link.closeUSB();
   await search(link);
   assert.equal(asked,1);assert.equal(scanned,0);
+  // A fresh ability must not ask again after the user declined.
+  assert.equal(await new api.BluetoothAccess().allowed({applicationInfo:{accessTokenId:1}}),false);
+  assert.equal(asked,1);
   peer=cert;
   currentBrowser.serviceFound(advertised([48,1,2]));
   await next();

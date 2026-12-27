@@ -5,18 +5,18 @@ import { preferences } from '@kit.ArkData';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { vibrator } from '@kit.SensorServiceKit';
-import { Store, StoreEvent } from '../store/Store';
 import { Link, ConnectionEvent } from '../core/Link';
 import { Point, command, contacts } from '../core/Wire';
 import { Box, Insets, posture, split } from '../core/Display';
 
 const REPO: string = 'https://github.com/qu-bl/mac-trackpad';
 const MAC_DOWNLOAD: string = 'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip';
-const PAGES: string[] = [REPO, REPO + '/issues', REPO + '/blob/main/docs/privacy.md'];
+const PAGES: string[] = [REPO, REPO + '/blob/main/docs/privacy.md'];
 
 interface Request {
   type: string;
   key?: string;
+  enabled?: boolean;
   x?: number;
   y?: number;
   points?: Point[];
@@ -71,9 +71,26 @@ struct Index {
   private controller: webview.WebviewController = new webview.WebviewController();
   private port: NativePort = new NativePort((req: Request) => this.handle(req));
   private ctx: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
-  private store: Store = new Store(this.ctx, (event: StoreEvent) => this.post(event),
-    () => this.visible && this.page && !this.disposed);
+  private openingQianji: boolean = false;
   private win: window.Window | null = null;
+  private requestGuard: boolean = false;
+  private connected: boolean = false;
+  private guarding: boolean = false;
+  private guardQueue: Promise<void> = Promise.resolve();
+
+  // System-owned gestures may remain available in split screen or desktop mode.
+  // Serialize requests so a late enable cannot outlive a disconnect or background.
+  private updateGuard(): void {
+    const win = this.win;
+    const enabled = this.requestGuard && this.visible && this.connected && !this.disposed;
+    if (!win || enabled === this.guarding) return;
+    this.guarding = enabled;
+    this.guardQueue = this.guardQueue.then(async () => {
+      try { await win.setGestureBackEnabled(!enabled); } catch {}
+      try { await win.setSpecificSystemBarEnabled('navigationIndicator', !enabled, false); } catch {}
+    });
+  }
+
   private prefs: preferences.Preferences | null = null;
   private done: boolean = false;
   private visible: boolean = true;
@@ -106,6 +123,7 @@ struct Index {
       const win = await window.getLastWindow(this.ctx);
       if (this.disposed) return;
       this.win = win;
+      this.updateGuard();
       win.on('windowSizeChange', this.sizeListener);
       if (this.page) this.transport.publish();
       this.resize();
@@ -126,6 +144,7 @@ struct Index {
   private setVisible(active: boolean): void {
     if (this.disposed || this.visible === active) return;
     this.visible = active;
+    this.updateGuard();
     if (active) {
       this.resize();
       if (this.page) this.transport.start();
@@ -133,10 +152,11 @@ struct Index {
       this.transport.stop();
     }
     this.post(new Active(active));
-    if (active) this.store.resume(true);
   }
 
   private async connection(info: ConnectionEvent): Promise<void> {
+    this.connected = info.connected && info.paired;
+    this.updateGuard();
     this.post(info);
     try { await this.win?.setWindowKeepScreenOn(this.visible && info.connected); } catch {}
   }
@@ -212,7 +232,6 @@ struct Index {
     this.lastGeometry = '';
     this.resize();
     this.post(new Active(this.visible));
-    this.store.resume();
     if (this.visible) this.transport.start();
   }
 
@@ -244,9 +263,12 @@ struct Index {
       case 'haptic':
         this.pulse();
         break;
-      case 'restore':
-      case 'buy':
-        this.store.perform(req.type);
+      case 'gestureGuard':
+        this.requestGuard = req.enabled === true;
+        this.updateGuard();
+        break;
+      case 'qianji':
+        this.openQianji();
         break;
     }
   }
@@ -269,6 +291,27 @@ struct Index {
     }
   }
 
+  private async openQianji(): Promise<void> {
+    if (this.openingQianji) return;
+    this.openingQianji = true;
+    const bundleName: string = 'com.bolin.one';
+    try {
+      await this.ctx.startAbility({ bundleName, moduleName: 'entry', abilityName: 'EntryAbility' });
+    } catch {
+      if (!this.visible || !this.page || this.disposed) return;
+      try {
+        await this.ctx.startAbility({
+          action: 'ohos.want.action.appdetail',
+          uri: 'store://appgallery.huawei.com/app/detail?id=' + bundleName
+        });
+      } catch {
+        if (this.visible) this.post(new Notice('暂时无法打开千机百变，请在应用市场搜索「千机百变」。'));
+      }
+    } finally {
+      this.openingQianji = false;
+    }
+  }
+
   private async visit(url: string): Promise<void> {
     try { await this.ctx.openLink(url, { appLinkingOnly: false }); }
     catch { this.post(new Notice('暂时无法打开此链接。')); }
@@ -288,7 +331,6 @@ struct Index {
         .javaScriptAccess(true)
         .javaScriptProxy({ object: this.port, name: 'PadNative', methodList: ['post'], controller: this.controller })
         .domStorageAccess(true)
-        .mediaPlayGestureAccess(false)
         .zoomAccess(false)
         .fileAccess(false)
         .onlineImageAccess(false)

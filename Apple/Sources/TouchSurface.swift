@@ -1,5 +1,4 @@
 import UIKit
-import OSLog
 
 final class TouchSurface: UIView {
     var send: ((String, Double, Double) -> Void)?
@@ -256,9 +255,6 @@ final class TouchSurface: UIView {
     private var keyboardOrigins=[ObjectIdentifier:CGPoint]()
     private var keyboardFired=false
     private var keyboardMaxTravel=0.0
-    #if PAD_DEVICE_TEST_NO_SUPPORT
-    private let keyboardLog=Logger(subsystem:"io.bolin.minimaltrackpad.phone",category:"KeyboardGesture")
-    #endif
 
     private func keyboardTravel() -> Double {
         active.reduce(0.0) { travel,touch in
@@ -277,9 +273,6 @@ final class TouchSurface: UIView {
         cancelPendingSecondary()
         onKeyboardGesture()
         feedback.impactOccurred()
-        #if PAD_DEVICE_TEST_NO_SUPPORT
-        keyboardLog.notice("Five-finger hold recognized")
-        #endif
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -438,11 +431,6 @@ final class TouchSurface: UIView {
         }
         if scrolling && active.count < 2 { scrolling=false }
         guard active.isEmpty else { return }
-        #if PAD_DEVICE_TEST_NO_SUPPORT
-        if onKeyboardGesture != nil && fingers>=4 {
-            keyboardLog.notice("Touch sequence peak=\(self.fingers,privacy:.public) recognized=\(self.keyboardFired,privacy:.public)")
-        }
-        #endif
         if keyboardFired {return}
         if !everMoved && !changedContacts && furthestTouch<=tapSlop && now-started<=tapDuration {
             if fingers == 1 {
@@ -474,11 +462,6 @@ final class TouchSurface: UIView {
     }
 
     func cancelInput(releaseRemote:Bool=true) {
-        #if PAD_DEVICE_TEST_NO_SUPPORT
-        if onKeyboardGesture != nil && fingers>=4 && !active.isEmpty {
-            keyboardLog.notice("Touch sequence cancelled, peak=\(self.fingers,privacy:.public)")
-        }
-        #endif
         keyboardHold?.cancel();keyboardHold=nil
         keyboardStart=nil
         keyboardOrigins.removeAll(keepingCapacity:true)

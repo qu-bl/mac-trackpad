@@ -4,7 +4,7 @@ import subprocess,tempfile
 root=Path(__file__).resolve().parents[1]
 src=root/'Sources'
 mac=(src/'MacApp.swift').read_text()
-logic=mac[mac.index('    @Published fileprivate var keyboardVisible'):mac.index('    @Published fileprivate var controllerConfirmationVisible')]
+logic=mac[mac.index('    @Published fileprivate var keyboardVisible'):mac.index('    @Published fileprivate var showControllerList')]
 logic=logic.replace('CGPreflightPostEventAccess()', 'permitted').replace('event.post(tap:.cghidEventTap)','events.append(event)')
 logic=logic.replace('NSEvent.keyRepeatInterval','Double(0.025)').replace('NSEvent.keyRepeatDelay','Double(0.10)')
 assert '.post(' not in logic

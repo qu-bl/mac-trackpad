@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 
 // The advertised IDs identify a transport only. Neither discovery nor a GATT
-// connection establishes trust. Each platform uses its own USB-issued key.
+// connection establishes trust. Each device uses its own USB-issued key.
 struct MobileBLEProtocol {
     static let serviceID=CBUUID(string:"533DCA70-F64B-4E22-9B69-0E2F7CB91C30")
     static let channels:[ControllerPlatform:CBUUID]=[
@@ -16,6 +16,7 @@ struct MobileBLEProtocol {
     }
     enum Failure:Error {case unauthorized, malformed, offset}
     private struct Session {
+        let token:Data
         let response:Data
         let key:SymmetricKey
         var sequence:UInt32=0
@@ -23,6 +24,7 @@ struct MobileBLEProtocol {
         var expires:TimeInterval
 
         init(token:Data,challenge:Data,now:TimeInterval) {
+            self.token=token
             let server=SymmetricKey(size:.bits128).withUnsafeBytes { Data($0) }
             let root=SymmetricKey(data:token)
             func derive(_ label:String)->Data {
@@ -62,15 +64,20 @@ struct MobileBLEProtocol {
         }
     }
 
-    private var credentials=[ControllerPlatform:Data]()
+    private var credentials=[ControllerPlatform:[Data]]()
     private var sessions=[Peer:Session]()
+    private var next=[Peer:Int]()
     var enabled:Bool {!credentials.isEmpty}
-
+    func token(_ peer:Peer)->Data? {sessions[peer]?.token}
     mutating func update(_ keys:[ControllerPlatform:Data],now:TimeInterval) {
-        let valid=keys.filter {Self.channels[$0.key] != nil && $0.value.count==32}
+        updateDevices(keys.mapValues{[$0]},now:now)
+    }
+    mutating func updateDevices(_ keys:[ControllerPlatform:[Data]],now:TimeInterval) {
+        let valid=keys.mapValues{$0.filter{$0.count==32}}.filter{Self.channels[$0.key] != nil && !$0.value.isEmpty}
         sessions=sessions.filter {peer,session in
-            session.expires>now && valid[peer.platform] != nil && valid[peer.platform]==credentials[peer.platform]
+            session.expires>now && valid[peer.platform]?.contains(session.token)==true
         }
+        if credentials != valid {next.removeAll()}
         credentials=valid
     }
     mutating func resetSessions(){sessions.removeAll()}
@@ -80,17 +87,23 @@ struct MobileBLEProtocol {
         return Data(session.response.dropFirst(offset))
     }
     mutating func write(_ data:Data,from peer:Peer,now:TimeInterval)throws ->[Data] {
-        guard let token=credentials[peer.platform] else{throw Failure.unauthorized}
+        guard let options=credentials[peer.platform] else{throw Failure.unauthorized}
         // Take ownership while parsing. A malformed, expired or unauthenticated
         // packet destroys this session, including its partial ciphertext.
         let previous=sessions.removeValue(forKey:peer)
         if data.first==1 {
             guard data.count==17,sessions.count<8 else{throw Failure.malformed}
-            sessions[peer]=Session(token:token,challenge:Data(data.dropFirst()),now:now)
+            // Original clients send no public device identifier. On a new
+            // handshake try the next key until authenticated traffic arrives.
+            if next.count>=32 && next[peer]==nil {next.removeAll()}
+            let index=(next[peer] ?? 0)%options.count
+            next[peer]=(index+1)%options.count
+            sessions[peer]=Session(token:options[index],challenge:Data(data.dropFirst()),now:now)
             return []
         }
         guard var session=previous,session.expires>now else{throw Failure.unauthorized}
         let frames=try session.receive(data,now:now)
+        if !frames.isEmpty {next[peer]=options.firstIndex(of:session.token)}
         sessions[peer]=session
         return frames
     }
@@ -99,7 +112,7 @@ struct MobileBLEProtocol {
 // Called from MacModel's regular status tick and from trust changes. CoreBluetooth
 // dispatches all callbacks on the same main queue as input ownership changes.
 @MainActor final class MobileBluetoothHost:NSObject,@preconcurrency CBPeripheralManagerDelegate {
-    private let onFrame:(ControllerPlatform,Data)->Void
+    private let onFrame:(ControllerPlatform,Data,Data)->Void
     private var manager:CBPeripheralManager?
     private var protocolState=MobileBLEProtocol()
     private enum Publication {case idle, adding, published, advertising}
@@ -107,12 +120,12 @@ struct MobileBLEProtocol {
     private var retryAfter:TimeInterval=0
     private var now:TimeInterval {ProcessInfo.processInfo.systemUptime}
 
-    init(onFrame:@escaping(ControllerPlatform,Data)->Void){
+    init(onFrame:@escaping(ControllerPlatform,Data,Data)->Void){
         self.onFrame=onFrame
         super.init()
     }
-    func update(_ credentials:[ControllerPlatform:Data]) {
-        protocolState.update(credentials,now:now)
+    func update(_ credentials:[ControllerPlatform:[Data]]) {
+        protocolState.updateDevices(credentials,now:now)
         guard protocolState.enabled else {
             if let manager {
                 manager.delegate=nil
@@ -125,7 +138,7 @@ struct MobileBLEProtocol {
             publication = .idle
             return
         }
-        if manager==nil {manager=CBPeripheralManager(delegate:self,queue:.main)}
+        if manager==nil {manager=CBPeripheralManager(delegate:self,queue:.main,options:[CBPeripheralManagerOptionShowPowerAlertKey:false])}
         else {publishIfNeeded()}
     }
     private func publishIfNeeded(){
@@ -186,7 +199,7 @@ struct MobileBLEProtocol {
         do {
             let frames=try protocolState.write(data,from:peer,now:now)
             peripheral.respond(to:request,withResult:.success)
-            for frame in frames {onFrame(peer.platform,frame)}
+            if let token=protocolState.token(peer) {for frame in frames {onFrame(peer.platform,token,frame)}}
         } catch MobileBLEProtocol.Failure.malformed {
             peripheral.respond(to:request,withResult:.invalidAttributeValueLength)
         } catch {peripheral.respond(to:request,withResult:.insufficientAuthorization)}

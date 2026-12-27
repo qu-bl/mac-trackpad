@@ -58,17 +58,5 @@ final class Wire {
         return validPair(pair) ? pair : null;
     }
 
-    // Inclusive indices. A malformed or multipart range is rejected.
-    static long[] range(String header, long size) {
-        if (size < 1 || header == null || !header.startsWith("bytes=") || header.length() > 56) return null;
-        int split = header.indexOf('-', 6);
-        if (split == -1 || header.indexOf('-', split + 1) != -1) return null;
-        try {
-            String a = header.substring(6, split), b = header.substring(split + 1);
-            long start = a.isEmpty() ? Math.max(0, size - Long.parseLong(b)) : Long.parseLong(a);
-            long end = a.isEmpty() || b.isEmpty() ? size - 1 : Math.min(size - 1, Long.parseLong(b));
-            return start >= 0 && start <= end ? new long[] {start, end} : null;
-        } catch (NumberFormatException e) { return null; }
-    }
     private Wire() {}
 }

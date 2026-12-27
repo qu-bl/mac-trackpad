@@ -64,7 +64,10 @@ assert.equal(originals.length,2);
 for (const entry of originals) {
   const [hash,name] = entry.split(/\s+/);
   assert.equal(createHash('sha256').update(readFileSync('downloads/'+name)).digest('hex'),hash);
-  assert.ok(read('README.md').includes('https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/'+name),name);
+  if (name.endsWith('.zip')) {
+    // Keep the URL embedded in previously shipped apps valid.
+    assert.ok(read('Apple/TouchPhone-Info.plist').includes('/downloads/'+name),name);
+  }
 }
 const packages = read('docs/downloads/SHA256SUMS.txt').trim().split('\n');
 assert.equal(packages.length,2);
@@ -78,7 +81,11 @@ for (const entry of packages) {
   const source = mac ? 'docs/' + file : file;
   assert.equal(createHash('sha256').update(readFileSync(source)).digest('hex'),hash);
   assert.ok(site.includes('href="'+link+'"'), name);
-  assert.ok(read('docs/support.md').includes(mac ? 'https://qu-bl.github.io/mac-trackpad/'+file : link), name);
+  const url = mac ? 'https://qu-bl.github.io/mac-trackpad/'+file : link;
+  for (const page of ['docs/support.md','README.md','Mobile/android/README.md']) {
+    assert.ok(read(page).includes(url), page+' should link to '+name);
+  }
+  if (!mac) assert.ok(originals.includes(entry), 'APK checksum manifests must match');
 }
 for(const [,link] of site.matchAll(/(?:href|src)="([^"]+)"/g)){
   if (link.startsWith('#')) assert.ok(site.includes('id="'+link.slice(1)+'"'), link);

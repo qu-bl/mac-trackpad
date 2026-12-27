@@ -4,11 +4,10 @@ import Foundation
     private var process:Process?
     private var pipe:Pipe?
     private var bytes=Data()
-    private let opened:()->Void
     private let frames:(Data)->Void
     private let closed:()->Void
     private let offline:()->Void
-    init(opened:@escaping()->Void, frames:@escaping(Data)->Void, offline:@escaping()->Void, closed:@escaping()->Void){ self.opened=opened;self.frames=frames;self.offline=offline;self.closed=closed }
+    init(frames:@escaping(Data)->Void, offline:@escaping()->Void, closed:@escaping()->Void){ self.frames=frames;self.offline=offline;self.closed=closed }
     func start(serial:String, enroll:Data) throws {
         guard process==nil,
               let bin=Bundle.main.url(forAuxiliaryExecutable:"aoa-transport")
@@ -28,7 +27,7 @@ import Foundation
                 self.bytes.append(d)
                 while self.bytes.count>=9 {
                     let f=Data(self.bytes.prefix(9));self.bytes.removeFirst(9)
-                    if f==Data([0xf1,0,0,0,0,0,0,0,0]) {self.opened();continue}
+                    if f==Data([0xf1,0,0,0,0,0,0,0,0]) {continue}
                     if f==MobileFrames.offline{self.offline();continue}
                     guard MobileFrames.valid(f) else {
                         self.stop();self.closed();return

@@ -2,6 +2,7 @@
 # Offline build, using only the Android SDK and JDK.
 set -euo pipefail
 cd "$(dirname "$0")"
+if [[ -f ../../Scripts/version.py ]]; then python3 ../../Scripts/version.py --check; fi
 sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Library/Android/sdk}}"
 studio_root="${ANDROID_STUDIO_ROOT:-/Applications/Android Studio.app/Contents}"
 export JAVA_HOME="${JAVA_HOME:-$studio_root/jbr/Contents/Home}"
@@ -12,7 +13,7 @@ for need in "$tools/aapt2" "$tools/d8" "$tools/apksigner" "$tools/zipalign" "$pl
     [[ -r "$need" ]] || { echo "缺少构建依赖 $need" >&2; exit 1; }
 done
 assets=../shared
-for required in index.html app.js app.css motion.js keyboard.js gestures.js keyboard.css hand.js hand-data.js icon.png; do
+for required in index.html app.js app.css support.css support.js motion.js keyboard.js gestures.js keyboard.css hand.js hand-data.js icon.png; do
     [[ -s "$assets/$required" ]] || { echo "缺少 $assets/$required" >&2; exit 1; }
 done
 if find "$assets" -type l | grep -q .; then echo '请使用普通资源文件。' >&2; exit 1; fi
@@ -26,7 +27,7 @@ cp -R res/. "$tmp/res/"
 for item in "$assets"/*.js "$assets"/*.css "$assets"/index.html "$assets"/*.png "$assets"/*.txt; do
     cp "$item" "$tmp/assets/"
 done
-python3 support/package.py "$tmp/assets"
+python3 ../support.py "$tmp/assets"
 cp "$assets/icon.png" "$tmp/res/drawable-nodpi/ic_pad.png"
 "$tools/aapt2" compile --dir "$tmp/res" -o "$tmp/resources.zip"
 "$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml -A "$tmp/assets" \
@@ -37,7 +38,13 @@ jar cf "$tmp/pad.jar" -C "$tmp/classes" .
 "$tools/d8" --min-api 26 --lib "$platform" --output "$tmp/dex" "$tmp/pad.jar"
 (cd "$tmp/dex"; zip -q -j ../unsigned.apk classes*.dex)
 "$tools/zipalign" -f -p 4 "$tmp/unsigned.apk" "$tmp/aligned.apk"
-name=MinimalTrackpad-1.0-133
+name=$(python3 - <<'VERSION_PY'
+import xml.etree.ElementTree as ET
+manifest = ET.parse('AndroidManifest.xml').getroot()
+ns = '{http://schemas.android.com/apk/res/android}'
+print('MinimalTrackpad-' + manifest.attrib[ns+'versionName'] + '-' + manifest.attrib[ns+'versionCode'])
+VERSION_PY
+)
 variant=-debug
 if [[ "${PAD_RELEASE:-0}" == 1 ]]; then
     : "${PAD_KEYSTORE:?Provide a release keystore}" "${PAD_SIGNING_PASSWORD:?Provide the keystore password}" "${PAD_ALIAS:?Provide the key alias}"

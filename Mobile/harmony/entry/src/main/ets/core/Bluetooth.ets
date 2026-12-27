@@ -1,3 +1,4 @@
+import { preferences } from '@kit.ArkData';
 import { abilityAccessCtrl, common } from '@kit.AbilityKit';
 import { ble, constant } from '@kit.ConnectivityKit';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
@@ -24,6 +25,11 @@ export class BluetoothAccess {
     if (status === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED) return true;
     if (this.requested) return false;
     this.requested = true;
+    // Check the grant first, so enabling Bluetooth in Settings always takes effect.
+    const choices = preferences.getPreferencesSync(ctx, { name: 'pad_permissions' });
+    if (choices.getSync('asked_bluetooth', false) === true) return false;
+    choices.putSync('asked_bluetooth', true);
+    choices.flush().catch(() => {});
     const result = await manager.requestPermissionsFromUser(ctx, ['ohos.permission.ACCESS_BLUETOOTH']);
     return result.authResults[0] === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED;
   }

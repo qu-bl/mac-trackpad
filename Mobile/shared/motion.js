@@ -1,10 +1,9 @@
-// Shared presentation timings from the iPhone 1.0 artwork and SupportBeat.
+// Shared presentation timings for onboarding.
 (function(root){
   'use strict';
   const {sin,cos,max,min,exp,abs,PI,floor}=Math;
   const $=id=>document.getElementById(id);
   const clamp=x=>min(1,max(0,x));
-  const ease=x=>{x=clamp(x);return x*x*(3-2*x)};
   const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   function cable(){
     const g=$('cable').getContext('2d');
@@ -44,32 +43,6 @@
     g.beginPath();g.moveTo(...project(0,0,end));g.lineTo(...project(0,0,end+8));g.lineWidth=3;g.strokeStyle='#fff9';g.stroke();
   }
   const palette=['#ff3d57','#ff961f','#ffd936','#3bde80','#30d1f7','#3d82ff','#b87dff','#ff61b0','#f5f2db'];
-  function strip(i){
-    const v=k=>{const n=sin((i*37+k*107+19)*12.9898)*43758.5453;return n-floor(n)};
-    const jet=i%4<2;
-    return {jet,start:i%2?1.02:-.02,target:v(1),delay:(i%5<2?1.72:.33)+(jet?v(2)*.24:.18+v(2)*1.42),
-      lift:i%12<2?.19+.47*v(3):.57+.58*v(3),peak:.46+.44*v(4),speed:.37+.30*v(5),phase:6.283*v(6),
-      sway:10+29*v(7),spin:(2.2+v(8)*4.3)*(v(12)<.5?-1:1),turn:4.2+6.4*v(9),
-      length:6.5+9.5*v(10),width:2.9+4.4*v(11),color:palette[floor(v(13)*palette.length)]};
-  }
-  const strips=[];
-  function shower(g,t,w,h,dpr){
-    const n=min(1160,max(345,floor(w*h/550))),u=min(1.22,max(.82,min(w,h)/395)),fade=clamp((6-t)/.55);
-    for(let i=0;i<n;i++){
-      const p=strips[i]||(strips[i]=strip(i)),age=t-p.delay;
-      if(age<=0)continue;
-      const down=max(0,age-(p.jet?p.peak:0)),fall=p.speed*(down-.2*(1-exp(-5*down)));
-      const y=((p.jet?.94-p.lift*(1-Math.pow(max(0,1-age/p.peak),2.45)):-.035)+fall)*h+8*sin(age*5+p.phase);
-      if(y< -20||y>h+20)continue;
-      const x=w*(p.target+(p.jet?(p.start-p.target)*exp(-4.6*age):0))+p.sway*u*(sin(age*2.9+p.phase)-sin(p.phase));
-      if(x< -20||x>w+20)continue;
-      const front=cos(p.phase+p.turn*age),a=u*p.width*(.11+.89*abs(front)),b=u*p.length;
-      const dx=(x-w/2)/min(w*.43,190),dy=(y-h*.46)/min(h*.38,175),r=p.phase+age*p.spin+.34*sin(age*4+p.phase);
-      const c=dpr*cos(r),s=dpr*sin(r);
-      g.setTransform(c,s,-s,c,x*dpr,y*dpr);g.fillStyle=p.color;
-      g.globalAlpha=fade*(.24+.76*min(1,dx*dx+dy*dy))*(front>0?1:.72);g.fillRect(-a/2,-b/2,a,b);
-    }
-  }
   function finale(g,t,w,h,dpr){
     const unit=min(w,h),noise=(i,k)=>{const v=sin((i*53+k*113+17)*12.9898)*43758.5453;return v-floor(v)};
     g.setTransform(dpr,0,0,dpr,0,0);
@@ -96,41 +69,17 @@
   }
   let frame=0;
   function stop(){cancelAnimationFrame(frame);$('paper').hidden=true}
-  function seal(t){
-    const hit=(c,u)=>exp(-Math.pow((t-c)/u,2));
-    const pulse=hit(.52,.105)+.76*hit(.91,.092)+.44*hit(1.1,.09);
-    const open=ease((t-1.28)/.58),closed=ease((t-.04)/.42)*(1-open);
-    const btn=$('purchase'),bh=btn.clientHeight,bw=btn.clientWidth;
-    const h=bh+(74-bh)*closed+pulse*6,w=bw+(h-bw)*closed+6*hit(1.86,.11)-2*hit(2.02,.1);
-    Object.assign($('base').style,{width:w+'px',height:h+'px',boxShadow:'0 0 8px rgba(255,255,255,'+.32*closed+')'});
-    const k=ease((t-.23)/.26),scale=(17.68+(39-17.68)*closed)/40*k*(1+pulse*.16);
-    Object.assign($('heart').style,{opacity:k,transform:'translate('+(-54.74*open)+'px,'+5*(1-k)+'px) rotate('+(-12*(1-k))+'deg) scale('+scale+')'});
-    $('halo').style.opacity=closed;$('halo').style.transform='scale('+(.85+pulse*.18)+')';
-    ['ringA','ringB'].forEach((id,i)=>{
-      const age=t-(i?.89:.4),u=clamp(age/.86),d=58+145*(1-(1-u)*(1-u));
-      Object.assign($(id).style,{opacity:age>0?.55*(1-u)*(1-u):0,width:d+'px',height:d+'px',border:(1.6-u)+'px solid #ff2d55'})
-    });
-    $('buyLabel').style.opacity=1-ease(t/.19);$('thanks').style.opacity=1;
-    [...$('thanks').children].forEach((el,i)=>{
-      const a=ease((t-1.5-i*.045)/.32);
-      Object.assign(el.style,{opacity:a,filter:'blur('+(2.8*(1-a))+'px)',transform:'translateY('+(8*(1-a))+'px)'})
-    });
-    const sub=$('subline'),v=t<.2?1-ease(t/.18):ease((t-1.75)/.52);
-    if(t>=.2&&sub.dataset.thanked!=='1'){sub.textContent='谢谢你，让我能继续打磨这块触摸板。';sub.dataset.thanked='1'}
-    sub.style.opacity=v;
-  }
-  function play(kind){
-    stop();const paid=kind==='support',end=paid?6:3.04,canvas=$('paper'),g=canvas.getContext('2d');
-    if(reduce()){if(paid)seal(6);return}
-    canvas.hidden=false;canvas.style.zIndex=paid?1:3;
+  function play(){
+    stop();const end=3.04,canvas=$('paper'),g=canvas.getContext('2d');
+    if(reduce())return;
+    canvas.hidden=false;canvas.style.zIndex=3;
     const start=performance.now();
     function draw(now){
       const t=max(0,(now-start)/1000),w=innerWidth,h=innerHeight,d=min(2,devicePixelRatio||1);
-      if(paid&&(t<2.5||t>=end))seal(t);
       if(t>=end){stop();return}
       if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
       g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);
-      (paid?shower:finale)(g,t,w,h,d);frame=requestAnimationFrame(draw)
+      finale(g,t,w,h,d);frame=requestAnimationFrame(draw)
     }
     draw(start)
   }

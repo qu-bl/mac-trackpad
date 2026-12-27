@@ -63,7 +63,7 @@ export class Link {
     const pair = this.pair ?? await savedPair();
     if (!this.active || this.current !== id) return;
     this.pair = pair;
-    this.nextBluetooth = Date.now() + 2200;
+    this.nextBluetooth = Date.now() + 5000;
     this.ready = true;
     this.publish();
     this.timer = setInterval(() => this.tick(), 200);
@@ -85,7 +85,7 @@ export class Link {
     try {
       await savePair(pair);
     } catch {
-      this.notice('已连接，但未能保存登记信息。下次打开时可能需要重新配对。');
+      this.notice('已连接，但无法记住这台电脑。下次使用时请插入数据线。');
     }
   }
 
@@ -101,7 +101,7 @@ export class Link {
     // Keep discovering Wi-Fi while on BLE. Only an authenticated route can take
     // over, and a pending USB handshake never interrupts a working connection.
     if (!this.wifi && now >= this.nextWiFi) this.scanWiFi(this.pair);
-    if (!this.bluetooth && this.route === 'offline' && now >= this.nextBluetooth) this.scanBluetooth(this.pair);
+    if (!this.checking && !this.usb && !this.bluetooth && this.route === 'offline' && now >= this.nextBluetooth) this.scanBluetooth(this.pair);
   }
 
   private async scanUSB(id: number): Promise<void> {
@@ -257,7 +257,7 @@ export class Link {
     this.nextUSB = Date.now() + 750;
     if (this.route === 'usb') {
       this.nextWiFi = 0;
-      this.nextBluetooth = Date.now() + 2200;
+      this.nextBluetooth = Date.now() + 5000;
       this.change('offline');
     }
     if (old) {

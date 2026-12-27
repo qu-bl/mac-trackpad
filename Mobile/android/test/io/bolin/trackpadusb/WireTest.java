@@ -31,13 +31,6 @@ public final class WireTest {
         check(Arrays.equals(Wire.contacts(new double[]{1,1,1,1,1,1,1,1,1,1}),
                 new byte[]{23,-3,-1,-1,-1,-1,-1,-1,127}));
         check(Arrays.equals(Wire.contacts(new double[]{.5,0}), new byte[]{23,1,1,0,0,0,0,0,0}));
-        check(Arrays.equals(Wire.range("bytes=0-", 1024), new long[]{0,1023}));
-        check(Arrays.equals(Wire.range("bytes=1023-9999", 1024), new long[]{1023,1023}));
-        check(Arrays.equals(Wire.range("bytes=-64", 1024), new long[]{960,1023}));
-        check(Wire.range("bytes=1024-", 1024) == null);
-        check(Wire.range("bytes=2-1", 1024) == null);
-        check(Wire.range("bytes=1-2,3-4", 1024) == null);
-        check(Wire.range("bytes=-0", 1024) == null);
         byte[] welcome = new byte[16384];
         welcome[0]='P'; welcome[1]='A'; welcome[2]='D'; welcome[3]='2';
         check(Wire.welcome(welcome,68) == null);
@@ -50,6 +43,6 @@ public final class WireTest {
         Arrays.fill(welcome,4,36,(byte)0);
         welcome[36] = 1;
         check(Wire.welcome(welcome,68) == null);
-        System.out.println("PASS " + passed + " wire, contacts, AOA, media range checks");
+        System.out.println("PASS " + passed + " wire, contacts, AOA checks");
     }
 }

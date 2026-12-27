@@ -87,6 +87,8 @@ final class PadWiFiChannel:NSObject,MCSessionDelegate,MCNearbyServiceBrowserDele
 
 @MainActor final class PadWireless {
     private struct Candidate {
+        var index=0
+        var recordID:Data?
         var secure:PadSecure?
         var stage:Int=0
         var token=UUID()
@@ -97,11 +99,24 @@ final class PadWiFiChannel:NSObject,MCSessionDelegate,MCNearbyServiceBrowserDele
     private var wifi:PadWiFiChannel?
     private var ble:PadBLEChannel?
     private var candidates=[String:Candidate]()
+    private var hostRecords=[PadPairRecord]()
+    var activeID:Data? {active.flatMap{candidates[$0]?.recordID}}
+    func setHostRecords(_ records:[PadPairRecord]) {
+        guard host,records.map(\.wired) != hostRecords.map(\.wired) else{return}
+        hostRecords=records
+        // Invalidate pending challenges and revoked sessions, keeping unrelated input live.
+        for key in Array(candidates.keys) {
+            if key==active,let id=activeID,records.contains(where:{$0.id==id}) {continue}
+            reject(key)
+        }
+        if records.isEmpty {stop()}
+    }
     private var active:String?
     private var latest=Date.distantPast
     private var timer:Timer?
     private var running=false
     private var idleTicks=0
+    private var startedBLE=false
     private var cycle=UUID()
     init(host:Bool,onState:@escaping(String?)->Void,onFrame:@escaping(Data)->Void){
         self.host=host;self.onState=onState;self.onFrame=onFrame
@@ -115,7 +130,9 @@ final class PadWiFiChannel:NSObject,MCSessionDelegate,MCNearbyServiceBrowserDele
         let b=PadBLEChannel(host:host,onOpen:{[weak self] p in self?.opened("ble/"+p,version)},
             onData:{[weak self] p,d in self?.incoming("ble/"+p,d,version)},
             onClose:{[weak self] p in self?.closed("ble/"+p,version)})
-        wifi=w;ble=b;w.start();b.start()
+        wifi=w;ble=b;w.start()
+        startedBLE=host
+        if host {b.start()}
         timer=Timer.scheduledTimer(withTimeInterval:1.0,repeats:true){[weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self,self.cycle==version,self.running else{return}
@@ -125,6 +142,10 @@ final class PadWiFiChannel:NSObject,MCSessionDelegate,MCNearbyServiceBrowserDele
                     else if self.host,let heartbeat=Wire.pack("heartbeat",0,0) {self.sendFrame(heartbeat)}
                 } else {
                     self.idleTicks+=1
+                    if !self.startedBLE && self.idleTicks>=5 && self.candidates.isEmpty {
+                        self.startedBLE=true
+                        self.ble?.start()
+                    }
                     if self.idleTicks>=12 {self.stop();self.start()}
                 }
             }
@@ -182,8 +203,12 @@ final class PadWiFiChannel:NSObject,MCSessionDelegate,MCNearbyServiceBrowserDele
             state.stage=2;candidates[key]=state;activate(key);onFrame(frame);return
         }
         if host {
-            if state.stage==0 {
-                guard d==Data([0xB1]),let record=PadTrust.host() else{reject(key);return}
+            // The original first challenge stays wire-compatible. With multiple
+            // controllers a client may request the next ID before answering.
+            if (state.stage==0 && d==Data([0xB1])) || (state.stage==1 && d==Data([0xB2])) {
+                guard state.index<hostRecords.count else{reject(key);return}
+                let record=hostRecords[state.index]
+                state.index+=1;state.recordID=record.id
                 let s=PadSecure(host:true,record:record,binding:tag(key))
                 guard let challenge=s.challenge() else{reject(key);return}
                 state.secure=s;state.stage=1;candidates[key]=state
@@ -194,7 +219,8 @@ final class PadWiFiChannel:NSObject,MCSessionDelegate,MCNearbyServiceBrowserDele
             state.stage=3;candidates[key]=state
             send(key,result)
         } else if state.stage==0 {
-            guard let id=PadSecure.recordID(d),let record=PadTrust.find(id) else{reject(key);return}
+            guard let id=PadSecure.recordID(d) else{reject(key);return}
+            guard let record=PadTrust.find(id) else{send(key,Data([0xB2]));return}
             let s=PadSecure(host:false,record:record,binding:tag(key))
             guard let answer=s.answer(d) else{reject(key);return}
             state.secure=s;state.stage=1;candidates[key]=state;send(key,answer)
@@ -251,8 +277,8 @@ final class PadBLEChannel: NSObject, CBCentralManagerDelegate, CBPeripheralManag
     func start() {
         dispatchPrecondition(condition: .onQueue(.main))
         stop()
-        if host { peripheral = CBPeripheralManager(delegate: self, queue: .main) }
-        else { central = CBCentralManager(delegate: self, queue: .main) }
+        if host { peripheral = CBPeripheralManager(delegate: self, queue: .main,options:[CBPeripheralManagerOptionShowPowerAlertKey:false]) }
+        else { central = CBCentralManager(delegate: self, queue: .main,options:[CBCentralManagerOptionShowPowerAlertKey:false]) }
     }
 
     func stop() {
@@ -518,7 +544,7 @@ struct PadPairRecord: Codable {
     let key: Data
     var wired: Data
 
-    // Secret bootstrap: use only with explicit user approval over a trusted USB path.
+    // Secret bootstrap: only exchanged over the local USB path.
     init?(wired: Data) {
         guard wired.count == 48 else { return nil }
         self.wired = wired
@@ -564,24 +590,23 @@ enum PadTrust {
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
-    static func host() -> PadPairRecord? {
+    static func host(account:String="host",create:Bool=true) -> PadPairRecord? {
         lock.lock()
         defer { lock.unlock() }
-        let account = "host"
         let (status, bytes) = read(account)
         if status == errSecSuccess {
             guard let bytes else { return nil }
             return PadPairRecord(wired: bytes)
         }
-        guard status == errSecItemNotFound, let bytes = padRandom(48),
+        guard create,status == errSecItemNotFound, let bytes = padRandom(48),
               write(account, value: bytes, replace: false) else { return nil }
         return PadPairRecord(wired: bytes)
     }
 
-    static func forgetMacHostRecord() -> Bool {
+    static func forgetMacHostRecord(account:String="host") -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        let status=SecItemDelete(query("host") as CFDictionary)
+        let status=SecItemDelete(query(account) as CFDictionary)
         return status==errSecSuccess || status==errSecItemNotFound
     }
 
@@ -601,7 +626,9 @@ enum PadTrust {
         if let known = records.first(where: { Data($0.prefix(16)) == rec.id }) {
             return known == rec.wired   // Don't overwrite an existing identity.
         }
-        guard records.count < maxHosts else { return false }
+        // Re-pairing after removal issues a fresh identity. A full cache of
+        // invalidated records must never make a new wired session impossible.
+        if records.count == maxHosts {records.removeFirst()}
         records.append(rec.wired)
         guard let bytes = try? PropertyListEncoder().encode(records) else { return false }
         return write(account, value: bytes, replace: status == errSecSuccess)

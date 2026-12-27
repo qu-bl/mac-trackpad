@@ -8,12 +8,13 @@ const index=source('pages/Index').split('  build() {')[0]
   .replace('@Entry\n@Component\nstruct Index','export class Index')+'}';
 const body=[source('core/Wire'),source('core/Display'),index].join('\n');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-const notifications=[],opened=[],copied=[],frames=[],billing=[],keep=[];
+const notifications=[],opened=[],copied=[],frames=[],launches=[],keep=[],back=[],bars=[];
 const listeners=new Map();
 const on=(name,fn)=>listeners.set(name,fn);
 const off=(name,fn)=>{assert.equal(listeners.get(name),fn);listeners.delete(name)};
 let fold=1, guide=false, releases=0, running=false;
-const ctx={eventHub:{on,off},async openLink(url){opened.push(url)}};
+let installed=true;
+const ctx={eventHub:{on,off},async startAbility(want){launches.push(want);if(!installed && want.bundleName)throw Error('missing')}, async openLink(url){opened.push(url)}};
 const rect={left:0,top:0,width:1840,height:2200};
 const getInsets=kind=>({topRect:{height:kind===1?38:12},bottomRect:{height:kind===3?30:0},
   leftRect:{width:0},rightRect:{width:0}});
@@ -24,7 +25,9 @@ const kit={
       creaseRects:[{left:912,top:0,width:16,height:2200}]})},
   window:{AvoidAreaType:{TYPE_CUTOUT:1,TYPE_SYSTEM:2,TYPE_NAVIGATION_INDICATOR:3},
     async getLastWindow(){return {on,off,getWindowProperties:()=>({windowRect:rect}),
-      getWindowAvoidArea:getInsets,async setWindowKeepScreenOn(value){keep.push(value)}}}},
+      getWindowAvoidArea:getInsets,async setGestureBackEnabled(value){back.push(value)},
+      async setSpecificSystemBarEnabled(type,value){assert.equal(type,'navigationIndicator');bars.push(value)},
+      async setWindowKeepScreenOn(value){keep.push(value)}}}},
   preferences:{getPreferencesSync(){return {getSync:()=>guide, putSync(k,v){guide=v},async flush(){}}}},
   webview:{WebviewController:class {
     async runJavaScript(line){
@@ -33,10 +36,9 @@ const kit={
     }
   }},
   pasteboard:{createData:(_,v)=>v,getSystemPasteboard:()=>({async setData(v){copied.push(v)}})},
-  Store:class {resume(){} perform(op){billing.push(op)}},
   Link:class {
     constructor(ctx,event){this.event=event}
-    publish(){this.event({type:'connection',connected:running,route:running?'usb':'offline'})}
+    publish(){this.event({type:'connection',connected:running,paired:running,route:running?'usb':'offline'})}
     start(){running=true;this.publish()}
     stop(){if(running)releases++;running=false;this.publish()}
     send(frame){if(frame&&running)frames.push(frame[0])}
@@ -74,13 +76,20 @@ for(const url of ['file:///foo','https://invalid.example',root+'-other',root]){
   post('link',{url});post('copy',{text:url});
 }
 assert.deepEqual(copied,[]);post('copy',{text:download});assert.deepEqual(copied,[download]);assert.deepEqual(opened,[root]);
-post('restore');post('buy');post('unlocked');post('qianji');assert.deepEqual(billing,['restore','buy']);
+post('unknown');assert.deepEqual(launches,[]);
+post('qianji');post('qianji');await tick();assert.equal(launches.length,1);
+assert.equal(launches[0].bundleName,'com.bolin.one');
+installed=false;post('qianji');await tick();
+assert.equal(launches.at(-1).action,"ohos.want.action.appdetail");
+assert.equal(launches.at(-1).uri,'store://appgallery.huawei.com/app/detail?id=com.bolin.one');
+post('gestureGuard',{enabled:true});await tick();assert.deepEqual(back,[false]);assert.deepEqual(bars,[false]);
 pause();assert.ok(!running&&!keep.at(-1)&&!last('active').active);
-post('send',{key:'click'});post('buy');post('copy',{text:root});
-assert.equal(billing.length,2);assert.equal(frames.length,4);assert.equal(copied.length,1);
+await tick();assert.deepEqual(back,[false,true]);assert.deepEqual(bars,back);
+post('send',{key:'click'});post('qianji');post('copy',{text:root});
+assert.equal(launches.length,3);assert.equal(frames.length,4);assert.equal(copied.length,1);
 resume();assert.ok(running&&keep.at(-1));
 page.port.post('{');page.port.post('x'.repeat(2049));
-page.aboutToDisappear();assert.equal(listeners.size,0);
+page.aboutToDisappear();assert.equal(listeners.size,0);await tick();assert.equal(back.at(-1),true);assert.deepEqual(bars,back);
 assert.ok(!running&&!keep.at(-1));assert.equal(releases,2);
 assert.ok(!notifications.some(e=>e.type==='malformed'));
-console.log('PASS simulated ArkTS bridge: ready, physical insets, folding, guide, key and touch frames, links, store dispatch, background release and cleanup');
+console.log('PASS simulated ArkTS bridge: ready, physical insets, folding, guide, key and touch frames, links, free support and gesture guard, background release and cleanup');

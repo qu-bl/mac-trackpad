@@ -89,6 +89,15 @@ import Foundation
         _=try authenticate(android,otherToken)
         now+=9
         rejected{try host.read(android,offset:0,now:now)}
+        host.updateDevices([.android:[token,otherToken]],now:now)
+        let firstKey=try authenticate(android,token)
+        _=try authenticate(second,token)
+        let secondKey=try authenticate(second,otherToken)
+        try send(encrypt([heartbeat],firstKey),android,[heartbeat])
+        try send(encrypt([heartbeat],secondKey),second,[heartbeat])
+        host.updateDevices([.android:[otherToken]],now:now)
+        rejected{try send(encrypt([move],firstKey,1),android,[])}
+        try send(encrypt([move],secondKey,1),second,[move])
         host.update([:],now:now)
         precondition(!host.enabled)
         print("PASS: USB-only BLE credentials, platform/central isolation, long reads, fragments, batch delivery, replay, invalid frame, expiry and revocation")

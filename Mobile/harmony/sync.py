@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Copy only the shared local app into rawfile; never export signing material."""
+"""Stage the shared local page and launcher artwork."""
 from pathlib import Path
-import argparse, shutil, re, json, tempfile, filecmp
+import argparse, shutil, re, json, tempfile, filecmp, sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from support import prepare
 
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT.parent / 'shared'
@@ -40,8 +42,7 @@ def check():
             continue
         if rel.parts[0] in ("lessons", "fallback"): continue
         if not src.is_file() or src.suffix.lower() not in (
-                '.html','.css','.js','.json','.png','.jpg','.jpeg','.webp',
-                '.svg','.woff2','.ttf','.txt'):
+                '.html','.css','.js','.png','.txt'):
             raise SystemExit(f"不支持的资源 {rel}")
         files[rel.as_posix()] = src
     required = ['icon.png', 'index.html', 'keyboard.js', 'gestures.js', 'hand.js', 'hand-data.js']
@@ -72,28 +73,43 @@ def main():
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     files = check()
-    if not args.check:
-        TARGET.parent.mkdir(parents=True,exist_ok=True)
-        if TARGET.is_symlink() or TARGET.resolve() != TARGET:
-            raise SystemExit("资源目录不能为链接")
-        with tempfile.TemporaryDirectory(prefix='pad-sync-',dir=ROOT) as tmp:
-            temp = Path(tmp) / 'pad'
-            for name, src in files.items():
-                out = temp / name
-                out.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(src, out)
-            SPLASH.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(files['icon.png'], SPLASH)
-            backup = Path(tmp) / 'previous'
-            if TARGET.exists():
-                TARGET.rename(backup)
+    with tempfile.TemporaryDirectory(prefix='pad-sync-', dir=ROOT) as tmp:
+        temp = Path(tmp) / 'pad'
+        for name, src in files.items():
+            out = temp / name
+            out.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, out)
+        prepare(temp)
+        # Keep comparisons independent of the installed files, even on first sync.
+        expected = {name: temp / name for name in files}
+        if not args.check:
+            for dest in (TARGET, SPLASH):
+                if dest.is_symlink() or dest.resolve() != dest:
+                    raise SystemExit("资源目录不能为链接")
+                dest.parent.mkdir(parents=True, exist_ok=True)
+            installed = []
             try:
-                temp.rename(TARGET)
+                web = Path(tmp) / 'web'
+                shutil.copytree(temp, web)
+                splash = Path(tmp) / 'launch_icon.png'
+                shutil.copyfile(files['icon.png'], splash)
+                for dest, staged in ((TARGET, web), (SPLASH, splash)):
+                    backup = Path(tmp) / ('previous-' + dest.name)
+                    if dest.exists():
+                        dest.rename(backup)
+                    installed.append((dest, backup, staged))
+                    staged.rename(dest)
+                verify(expected)
             except Exception:
-                if backup.exists(): backup.rename(TARGET)
+                for dest, backup, staged in reversed(installed):
+                    if dest.exists():
+                        dest.rename(staged)
+                    if backup.exists():
+                        backup.rename(dest)
                 raise
-    verify(files)
-    print(f'已核对 {len(files)} 个文件，含实时 3D 网格、19 个动作和分层桌面图标及启动图。')
+        else:
+            verify(expected)
+    print(f'已核对 {len(files)} 个本地资源。')
 
 if __name__ == '__main__':
     main()

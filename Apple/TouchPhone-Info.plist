@@ -17,7 +17,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
-	<string>132</string>
+	<string>135</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>通过蓝牙连接已配对的 Mac，发送触摸板手势和按键。</string>
 	<key>NSBonjourServices</key>

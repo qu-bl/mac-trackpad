@@ -5,6 +5,9 @@ import android.app.Activity;
 import android.content.*;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Insets;
+import android.graphics.Rect;
+import java.util.ArrayList;
 import android.net.Uri;
 import android.os.*;
 import android.view.*;
@@ -17,7 +20,9 @@ public final class PadActivity extends Activity implements Connections.Listener 
     private WebView web;
     private LayoutProbe layout;
     private Connections links;
-    private boolean resumed, ready;
+    private boolean resumed, ready, connected, guardRequested;
+    // A system permission sheet may pause the activity without ending the visit.
+    private boolean newVisit = true;
     private volatile boolean canSend;
     private String lastDevice = "";
 
@@ -44,7 +49,6 @@ public final class PadActivity extends Activity implements Connections.Listener 
         settings.setTextZoom(100);
         settings.setUseWideViewPort(true);
         settings.setSupportZoom(false);
-        settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
@@ -105,6 +109,10 @@ public final class PadActivity extends Activity implements Connections.Listener 
         web.onPause();
         super.onPause();
     }
+    @Override protected void onStop() {
+        newVisit = true;
+        super.onStop();
+    }
     @Override protected void onDestroy() {
         ready = false; canSend = false;
         links.destroy();
@@ -119,6 +127,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
         if (web == null || links == null) return;
         if (focus) { fitWindow(); device(); }
         canSend = resumed && focus;
+        updateGuard();
         if (!focus && resumed) {
             links.send(Wire.CLEAR); links.send(Wire.HIDE); links.send(Wire.RELEASE);
         }
@@ -129,7 +138,9 @@ public final class PadActivity extends Activity implements Connections.Listener 
     }
     private void active(boolean isActive) {
         canSend = isActive && hasWindowFocus();
-        event(obj("type","active","active",isActive));
+        updateGuard();
+        event(obj("type","active","active",isActive,"newVisit",newVisit));
+        if (isActive && ready) newVisit = false;
     }
 
     static JSONObject obj(Object... values) {
@@ -143,7 +154,32 @@ public final class PadActivity extends Activity implements Connections.Listener 
         if (!ready || isDestroyed()) return;
         web.evaluateJavascript("if(window.padEvent)window.padEvent(" + json.toString() + ")", null);
     }
+    @SuppressWarnings("deprecation")
+    private void updateGuard() {
+        if (Build.VERSION.SDK_INT < 29 || isDestroyed()) return;
+        ArrayList<Rect> edges = new ArrayList<>(2);
+        WindowInsets insets = web.getRootWindowInsets();
+        if (canSend && connected && guardRequested && insets != null) {
+            Insets gestures = Build.VERSION.SDK_INT >= 30
+                    ? insets.getInsets(WindowInsets.Type.systemGestures()) : insets.getSystemGestureInsets();
+            Insets reserved = Build.VERSION.SDK_INT >= 30
+                    ? insets.getInsets(WindowInsets.Type.mandatorySystemGestures()) : insets.getMandatorySystemGestureInsets();
+            int width = web.getWidth(), height = web.getHeight();
+            // Keep Home, system shade and corners reachable even in sticky immersive mode.
+            int top = Math.max(reserved.top, gestures.top);
+            int bottom = height - Math.max(reserved.bottom, gestures.bottom);
+            if (width > 0 && bottom > top) {
+                if (gestures.left > reserved.left)
+                    edges.add(new Rect(reserved.left, top, Math.min(width, gestures.left), bottom));
+                if (gestures.right > reserved.right)
+                    edges.add(new Rect(Math.max(0, width - gestures.right), top, width - reserved.right, bottom));
+            }
+        }
+        if (!web.getSystemGestureExclusionRects().equals(edges)) web.setSystemGestureExclusionRects(edges);
+    }
+
     private void device() {
+        updateGuard();
         if (!ready || isDestroyed() || web.getWidth() == 0 || web.getHeight() == 0) return;
         JSONObject description = layout.describe(getPreferences(MODE_PRIVATE).getBoolean(INTRO, false));
         String signature = description.toString();
@@ -157,7 +193,8 @@ public final class PadActivity extends Activity implements Connections.Listener 
         device(); links.publish(); active(resumed);
     }
     @Override public void changed(String route, boolean paired, String host) {
-        boolean connected = !"offline".equals(route);
+        connected = paired && !"offline".equals(route);
+        updateGuard();
         web.setKeepScreenOn(resumed && connected);
         event(obj("type","connection","connected",connected,"paired",paired,"route",route,"host",host));
     }
@@ -225,6 +262,10 @@ public final class PadActivity extends Activity implements Connections.Listener 
                         case "link": link(msg.optString("url")); break;
                         case "haptic": web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); break;
                         case "completed": getPreferences(MODE_PRIVATE).edit().putBoolean(INTRO,true).apply(); break;
+                        case "gestureGuard":
+                            guardRequested = msg.optBoolean("enabled", false);
+                            updateGuard();
+                            break;
                         case "qianji": openQianji(); break;
                     }
                 });

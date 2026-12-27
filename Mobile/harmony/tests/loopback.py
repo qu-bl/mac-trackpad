@@ -4,7 +4,7 @@ import hashlib, json, os, socket, ssl, struct, subprocess, sys, tempfile, thread
 here=Path(__file__).resolve().parent
 mac=here.parents[2]/'Apple'
 sys.dont_write_bytecode=True
-sys.path.insert(0,str(mac/'HostTools'))
+sys.path.insert(0,str(mac/'Sources'))
 import android_wifi as wifi
 
 with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp, socket.socket() as server:

@@ -2,7 +2,7 @@
 from pathlib import Path
 import hashlib, os, socket, ssl, struct, subprocess, sys, tempfile, threading
 mac = Path(__file__).resolve().parents[3] / 'Apple'
-sys.path.insert(0, str(mac / 'HostTools'))
+sys.path.insert(0, str(mac / 'Sources'))
 import android_wifi as wifi
 
 with tempfile.TemporaryDirectory() as scratch, socket.socket() as server:

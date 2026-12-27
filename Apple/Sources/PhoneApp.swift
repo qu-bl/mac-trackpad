@@ -4,79 +4,86 @@ import UIKit
 import Combine
 import WebKit
 
-private func displayPairingID(_ id:Data)->String? {
-    guard id.count==16 else{return nil}
-    let bytes=Array(id)
-    return stride(from:0,to:bytes.count,by:4).map { index in
-        bytes[index..<(index+4)].map{String(format:"%02X",Int($0))}.joined()
-    }.joined(separator:"  ")
+enum PhoneConnection {
+    case waiting, retrying, usb, wifi, bluetooth, unavailable
+    var connected:Bool {self == .usb || self == .wifi || self == .bluetooth}
+    var title:String {
+        switch self {
+        case .usb,.wifi,.bluetooth:"已连接"
+        case .retrying:"正在重新连接"
+        case .unavailable:"USB 暂时不可用"
+        case .waiting:"请用数据线连接电脑"
+        }
+    }
+    var detail:String {
+        switch self {
+        case .usb:"拔线后可通过 Wi‑Fi 或蓝牙自动重连。"
+        case .wifi:"正在使用 Wi‑Fi。"
+        case .bluetooth:"正在使用蓝牙。"
+        case .retrying:"请保持两台设备在同一局域网，或插入数据线。"
+        case .unavailable:"请重新打开应用。"
+        case .waiting:"打开电脑端的极简触控板，连接后会自动记住这台设备。"
+        }
+    }
+    var status:String {
+        switch self {
+        case .usb:"USB 已连接"
+        case .wifi:"Wi‑Fi 已连接"
+        case .bluetooth:"蓝牙 已连接"
+        default:title
+        }
+    }
 }
 
 @MainActor final class PhoneModel:ObservableObject {
-    @Published private(set) var info="正在寻找 Mac"
-    @Published private(set) var allowed=false
-    @Published private(set) var wiredRegistered=false
-    @Published private(set) var rememberedHostID:String?
-    @Published private(set) var guideStatus="正在查找…"
+    @Published private(set) var connection:PhoneConnection = .waiting
+    var info:String {connection.status}
+    var allowed:Bool {connection.connected}
     private var link:USBLink?
     private var radio:PadWireless?
-    private var radioRoute:String?
-    private var usbActive=false
-    private var pendingEnrollmentAck=false
-    private var hasTrustedMac=UserDefaults.standard.bool(forKey:"hasWiredMac")
-    private func applyRadio(_ route:String?) {
-        guard !usbActive else{return}
-        radioRoute=route
-        info=route.map{$0+" 已连接"} ?? "正在寻找已登记的 Mac"
-        allowed=route != nil
-    }
+    private var radioStart:Task<Void,Never>?
     private var generation=UUID()
+    private var hasTrustedMac=UserDefaults.standard.bool(forKey:"hasWiredMac")
+    private func handleUSB(_ state:USBLink.State) {
+        radioStart?.cancel()
+        if state == .connected {
+            radio?.stop()
+            hasTrustedMac=true
+            UserDefaults.standard.set(true,forKey:"hasWiredMac")
+            connection = .usb
+            return
+        }
+        if connection == .wifi || connection == .bluetooth {return}
+        connection=hasTrustedMac ? .retrying : (state == .unavailable ? .unavailable:.waiting)
+        guard hasTrustedMac,state != .connecting else{return}
+        // Allow the cable to win a foreground race before requesting network access.
+        radioStart=Task { [weak self] in
+            try? await Task.sleep(for:.milliseconds(900))
+            guard !Task.isCancelled,let self,self.connection == .retrying else{return}
+            self.radio?.start()
+        }
+    }
     func start() {
         guard link == nil else {return}
         let token=UUID();generation=token
-        let status:(String)->Void={ [weak self] s in DispatchQueue.main.async {
-            guard let self,self.generation==token else {return}
-            if s=="USB 已连接" {
-                self.usbActive=true;self.radioRoute=nil;self.radio?.stop()
-                self.info=s;self.allowed=true
-                if self.pendingEnrollmentAck {
-                    self.pendingEnrollmentAck=false
-                    self.wiredRegistered=true
-                    self.guideStatus="已连接并记住设备"
-                    self.send("enrolled",0,0)
-                } else if !self.wiredRegistered {
-                    self.guideStatus="已连接，等待设备登记"
-                }
-            } else {
-                self.guideStatus=s=="正在连接" ? "正在连接…" : "正在查找…"
-                self.usbActive=false
-                if self.hasTrustedMac {
-                    self.radio?.start()
-                    self.applyRadio(self.radioRoute)
-                } else {
-                    self.info="首次使用请插线";self.allowed=false
-                }
-            }
-        }}
-        let w=PadWireless(host:false,onState:{[weak self] n in self?.applyRadio(n)},onFrame:{_ in})
-        radio=w
-        let l=USBLink(host:false,status:status,receive:{_ in},enrolled:{[weak self] record in DispatchQueue.main.async {
+        radio=PadWireless(host:false,onState:{[weak self] route in
+            guard let self,self.generation==token,self.connection != .usb else{return}
+            self.connection=route.map{$0=="蓝牙" ? .bluetooth:.wifi} ?? .retrying
+        },onFrame:{_ in})
+        let l=USBLink { [weak self] state in DispatchQueue.main.async {
             guard let self,self.generation==token else{return}
-            if PadTrust.remember(record){
-                self.rememberedHostID=displayPairingID(record.id)
-                self.hasTrustedMac=true;self.pendingEnrollmentAck=true
-                UserDefaults.standard.set(true,forKey:"hasWiredMac")
-            }
-        }})
+            self.handleUSB(state)
+        }}
         link=l;l.start()
     }
     func stop() {
         send("release",0,0);generation=UUID()
-        allowed=false;link?.stop();link=nil;radio?.stop();radio=nil;radioRoute=nil;usbActive=false;pendingEnrollmentAck=false;info="正在寻找 Mac"
+        radioStart?.cancel();radioStart=nil
+        link?.stop();link=nil;radio?.stop();radio=nil;connection = .waiting
     }
     private func sendFrame(_ data:Data?) {
         guard allowed,let data else{return}
-        if usbActive {link?.send(data)} else {radio?.sendFrame(data)}
+        if connection == .usb {link?.send(data)} else {radio?.sendFrame(data)}
     }
     func send(_ kind:String,_ x:Double,_ y:Double) {sendFrame(Wire.pack(kind,x,y))}
     private(set) var contactSequence=0
@@ -125,44 +132,6 @@ private func guideTransition(reduceMotion:Bool)->AnyTransition {
         insertion:.opacity.animation(.easeInOut(duration:fadeIn).delay(fadeOut)),
         removal:.opacity.animation(.easeInOut(duration:fadeOut))
     )
-}
-
-private struct ConnectionGuideSequence {
-    enum Step:Hashable {case searching, connecting, established, remembered, ready}
-    var inlineStatus:String {
-        switch step {
-        case .searching,.ready: ""
-        case .connecting: "正在连接电脑"
-        case .established: "已建立连接"
-        case .remembered: "已记住该设备"
-        }
-    }
-    private(set) var step:Step = .searching
-    private var minimumElapsed=false
-    var dwellMilliseconds:Int {
-        switch step {
-        case .searching,.connecting:2400
-        case .established:1500
-        case .remembered:1600
-        case .ready:2000
-        }
-    }
-    mutating func update(linkBusy:Bool,registered:Bool,elapsed:Bool=false) {
-        minimumElapsed=minimumElapsed || elapsed
-        guard minimumElapsed else{return}
-        let next:Step
-        switch step {
-        case .searching: next=linkBusy || registered ? .connecting:.searching
-        case .connecting: next=registered ? .established:(linkBusy ? .connecting:.searching)
-        case .established: next=registered ? .remembered:.searching
-        case .remembered: next=registered ? .ready:.searching
-        case .ready: return
-        }
-        if step != next {
-            minimumElapsed=false
-            step=next
-        }
-    }
 }
 
 private enum HeadingGlyphTiming {
@@ -685,59 +654,28 @@ private struct GesturePractice:View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var keyboardStep=KeyboardPracticeStep.waiting
     @State private var practiceKeys=Set<Int>()
-    #if DEBUG && !PAD_STORE_DISTRIBUTION
-    @State private var current:PracticeGesture =
-        (PadAccess.allowsPreview && (ProcessInfo.processInfo.arguments.contains("--preview-keyboard-lesson") ||
-         ProcessInfo.processInfo.arguments.contains("--preview-gesture-completion"))) ? .keyboard :
-        ProcessInfo.processInfo.arguments.contains("--preview-four-finger-gesture") ? .mission :
-        (ProcessInfo.processInfo.arguments.contains("--preview-notification-gesture") ? .notifications:.move)
-    #else
     @State private var current:PracticeGesture = .move
-    #endif
     @State private var recognition=PracticeRecognition()
     @State private var passed=false
     @State private var didFinish=false
     @State private var finaleStarted:Date?
     @State private var showCelebration = false
-    private var finalePreview:Bool {
-        #if DEBUG && !PAD_STORE_DISTRIBUTION
-        ProcessInfo.processInfo.arguments.contains("--preview-gesture-completion")
-        #else
-        false
-        #endif
-    }
     private func showFinale() {
         guard finaleStarted == nil else {return}
         let date=Date()
         finaleStarted=date
         showCelebration = !reduceMotion
-        #if DEBUG && !PAD_STORE_DISTRIBUTION
-        if finalePreview || hitTestPreview {print("GESTURE_FINALE_PRESENTED")}
-        #endif
     }
 
-    private var hitTestPreview:Bool {
-        #if DEBUG && !PAD_STORE_DISTRIBUTION
-        return ProcessInfo.processInfo.arguments.contains("--preview-gesture-hit-test")
-        #else
-        return false
-        #endif
-    }
     private var practicingKeyboard:Bool {current == .keyboard && !didFinish}
     private func showKeyboard() {
         guard practicingKeyboard,phase == .active,connected,!passed else{return}
         keyboardStep.hold()
-        #if DEBUG && !PAD_STORE_DISTRIBUTION
-        if hitTestPreview {print("LESSON_KEYBOARD opened")}
-        #endif
     }
     private func dismissKeyboard() {
         guard practicingKeyboard,phase == .active,connected,keyboardStep.dismiss() else{return}
         practiceKeys.removeAll()
         passed=true
-        #if DEBUG && !PAD_STORE_DISTRIBUTION
-        if hitTestPreview {print("LESSON_KEYBOARD dismissed")}
-        #endif
     }
     private func interruptPractice() {
         recognition=PracticeRecognition()
@@ -842,7 +780,7 @@ private struct GesturePractice:View {
             .opacity(keyboardStep == .presented ? 0:1)
             .animation(.easeOut(duration:0.16),value:keyboardStep)
             // Only the five-finger lesson listens for a hold. Its keyboard is local.
-            PadView(enabled:phase == .active && (connected || hitTestPreview) && keyboardStep == .waiting,
+            PadView(enabled:phase == .active && connected && keyboardStep == .waiting,
                     transparent:true,send:receive,onKeyboardGesture:practicingKeyboard ? showKeyboard:nil)
                 .frame(maxWidth:.infinity,maxHeight:.infinity)
                 .ignoresSafeArea()
@@ -876,50 +814,6 @@ private struct GesturePractice:View {
                 .allowsHitTesting(keyboardStep == .presented)
             }
         }
-        #if DEBUG && !PAD_STORE_DISTRIBUTION
-        .task {
-            if finalePreview {
-                withAnimation(.easeInOut(duration:0.24)){passed=true}
-            }
-            guard hitTestPreview else { return }
-            try? await Task.sleep(for:.milliseconds(1000))
-            guard !Task.isCancelled,let window = UIApplication.shared.connectedScenes.compactMap({$0 as? UIWindowScene})
-                .filter({$0.activationState == .foregroundActive}).flatMap(\.windows)
-                .first(where:{$0.isKeyWindow && $0.windowLevel == .normal}) else { return }
-            let xs = [0.18,0.50,0.82], ys = [0.14,0.50,0.86]
-            var passedPoints = 0
-            for x in xs {
-                for y in ys {
-                    let p = CGPoint(x:window.bounds.width*x,y:window.bounds.height*y)
-                    if window.hitTest(p,with:nil) is TouchSurface { passedPoints += 1 }
-                }
-            }
-            print("GESTURE_HIT_TEST \(passedPoints)/9")
-            guard ProcessInfo.processInfo.arguments.contains("--check-keyboard-lesson"),
-                  practicingKeyboard else{return}
-            // Device check only. Exercise the lesson's installed callback after
-            // the hand has landed. Touch timing is checked in replay-input.py.
-            try? await Task.sleep(for:.seconds(3))
-            guard !Task.isCancelled,phase == .active else{return}
-            let center=CGPoint(x:window.bounds.midX,y:window.bounds.midY)
-            (window.hitTest(center,with:nil) as? TouchSurface)?.onKeyboardGesture?()
-            try? await Task.sleep(for:.milliseconds(850))
-            guard !Task.isCancelled,keyboardStep == .presented else{return}
-            func panel(_ v:UIView)->PadKeyboardTouch.Surface? {
-                if let s=v as? PadKeyboardTouch.Surface {return s}
-                for child in v.subviews {if let s=panel(child){return s}}
-                return nil
-            }
-            guard let surface=panel(window) else {print("LESSON_KEYBOARD missing");return}
-            let button=surface.hideKey
-            let point=surface.convert(CGPoint(x:button.frame.midX,y:button.frame.midY),to:window)
-            let reachable=window.hitTest(point,with:nil) === button
-            print("LESSON_KEYBOARD button=\(reachable) size=\(surface.bounds.size)")
-            try? await Task.sleep(for:.seconds(5))
-            guard !Task.isCancelled,phase == .active,reachable,button.window===window else{return}
-            button.sendActions(for:.touchUpInside)
-        }
-        #endif
         .onChange(of:phase){_,new in if new != .active {interruptPractice()} }
         .onChange(of:connected){_,new in if !new {interruptPractice()} }
         .task(id:didFinish) {
@@ -931,12 +825,7 @@ private struct GesturePractice:View {
             try? await Task.sleep(for:.milliseconds(reduceMotion ? 650:3040))
             guard !Task.isCancelled else {return}
             showCelebration=false
-            if !finalePreview {
-                #if DEBUG && !PAD_STORE_DISTRIBUTION
-                if hitTestPreview {print("LESSON_FINISHED")}
-                #endif
-                done()
-            }
+            done()
         }
         .task(id:passed){
             guard passed else{return}
@@ -962,15 +851,8 @@ enum GuidePage:Hashable {
 }
 
 private enum GuideCompletion {
-    static func finished(persisted:Bool,preview:Bool,completedThisLaunch:Bool)->Bool {
-        completedThisLaunch || (!preview && persisted)
-    }
     static func tapAllowed(stage:GuidePage,connectionReady:Bool,hasReadTime:Bool)->Bool {
-        stage == .support || (hasReadTime && (stage != .connection || connectionReady))
-    }
-    static func next(after stage:GuidePage,preview:Bool,previewPages:Bool)->GuidePage? {
-        if preview && previewPages && stage == .welcome {return .support}
-        return stage.next
+        stage == .connection ? connectionReady : (stage == .support || hasReadTime)
     }
     static func manualDwellMilliseconds(stage:GuidePage,reduceMotion:Bool)->Int {
         // The first tap on a support page must work even during the fade.
@@ -1035,11 +917,11 @@ struct SupportReminders {
 
 @MainActor final class PadAccess:ObservableObject {
     #if PAD_STORE_DISTRIBUTION && !PAD_SELF_BUILT
-    static let allowsPreview=false
+    static let storeEnabled=true
     #else
-    static let allowsPreview=true
+    static let storeEnabled=false
     #endif
-    var isStore:Bool {!Self.allowsPreview}
+    var isStore:Bool {Self.storeEnabled}
     private let buyoutID=(Bundle.main.object(forInfoDictionaryKey:"TouchPadBuyoutProductID") as? String) ?? ""
     private let pendingBuyoutKey="pad.pendingBuyoutStarted.v2"
     private let lastCelebratedKey="pad.lastCelebratedBuyout.v1"
@@ -1047,7 +929,7 @@ struct SupportReminders {
     private var purchasing=false
     private var earlyUpdates:[StoreKit.Transaction]=[]
     private var generation=0
-    @Published private(set) var state:PadAccessState = PadAccess.allowsPreview ? .unlocked:.checking
+    @Published private(set) var state:PadAccessState = PadAccess.storeEnabled ? .checking:.unlocked
     @Published private(set) var buyout:StoreKit.Product?
     @Published private(set) var loading=false
     @Published private(set) var busy=false
@@ -1089,7 +971,7 @@ struct SupportReminders {
     }
 
     // Keep entitlement and celebration separate. Only a new, verified paid order can
-    // create this event, never a query of existing entitlements, a restore, or a preview.
+    // create this event, never a query of existing entitlements, or a restore.
     private func acceptVerifiedBuyout(_ tx:StoreKit.Transaction,initiatedAt:Date) {
         generation+=1
         clearPendingOrder()
@@ -1432,34 +1314,25 @@ private struct SupportConfetti:View {
 
 struct Introduction:View {
     let stage:GuidePage
-    let state:String
-    let paired:Bool
-    let rememberedHostID:String?
-    let connected:Bool
+    let connection:PhoneConnection
+    private var connected:Bool {connection.connected}
     let send:(String,Double,Double)->Void
     let advance:()->Void
     @ObservedObject var access:PadAccess
-    let isPreview:Bool
     @State private var celebrationStart:Date?
     private var celebrationRequest:UInt64? {
-        stage == .support && !isPreview && !showDetails && scenePhase == .active ? access.thankYouID:nil
+        stage == .support && !showDetails && scenePhase == .active ? access.thankYouID:nil
     }
-    private var thanking:Bool { !isPreview && access.thankingBuyer }
-    private var accessState:PadAccessState {isPreview ? .free:access.state}
+    private var thanking:Bool { access.thankingBuyer }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicType
     @Environment(\.scenePhase) private var scenePhase
-    @State private var connection=ConnectionGuideSequence()
     @State private var hasReadTime=false
     @State private var welcomeVisible=false
     @State private var copyReceipt:UUID?
     @State private var showDetails=false
-    private struct DwellKey:Equatable{
-        let step:ConnectionGuideSequence.Step
-        let active:Bool
-    }
     private var canAdvance:Bool{
-        GuideCompletion.tapAllowed(stage:stage,connectionReady:connection.step == .ready,hasReadTime:hasReadTime)
+        GuideCompletion.tapAllowed(stage:stage,connectionReady:connected,hasReadTime:hasReadTime)
     }
     private var canStartHere:Bool {
         canAdvance && !access.busy && !showDetails
@@ -1547,13 +1420,6 @@ struct Introduction:View {
         else{return nil}
         return url
     }
-    private func updateConnection(elapsed:Bool=false) {
-        guard stage == .connection,scenePhase == .active else{return}
-        let busy=state=="正在连接…" || state=="已连接，等待设备登记"
-        withAnimation(.easeInOut(duration:reduceMotion ? 0.36:0.78)){
-            connection.update(linkBusy:busy,registered:paired,elapsed:elapsed)
-        }
-    }
     private func detail(_ key:LocalizedStringKey)->some View {
         Text(key).font(.subheadline)
             .foregroundStyle(.white.opacity(0.67))
@@ -1561,10 +1427,10 @@ struct Introduction:View {
     }
     private var displayedPrice:String? {access.buyout?.displayPrice}
     private var canPurchase:Bool {
-        !isPreview && access.canRequestPurchase && !access.busy
+        access.canRequestPurchase && !access.busy
     }
     private var supportNote:some View {
-        Text(accessState == .unlocked ? "已永久解锁":"付费后不再弹出此页面")
+        Text(access.state == .unlocked ? "已永久解锁":"付费后不再弹出此页面")
             .foregroundStyle(.white.opacity(0.76))
             .shadow(color:.white.opacity(0.30),radius:3)
             .fixedSize(horizontal:false,vertical:true)
@@ -1572,17 +1438,16 @@ struct Introduction:View {
             .allowsHitTesting(false)
     }
     private func pressBuyout() {
-        guard !isPreview else{return}
-        if accessState == .unlocked {
+        if access.state == .unlocked {
             if canStartHere {advance()}
         } else if canPurchase {
             Task {await access.purchaseBuyout()}
         }
     }
     private func buyoutButton(compact:Bool)->some View {
-        let unlocked=accessState == .unlocked
-        let pending = !isPreview && !unlocked && access.waitingForApproval && !access.retryOffered
-        let retry = !isPreview && access.isStore && !unlocked && !pending && !canPurchase && !access.busy
+        let unlocked=access.state == .unlocked
+        let pending = !unlocked && access.waitingForApproval && !access.retryOffered
+        let retry = access.isStore && !unlocked && !pending && !canPurchase && !access.busy
         let title=thanking ? "感谢付费支持":unlocked ? "继续使用":pending ? "检查购买状态":
             retry ? (access.loading ? "正在读取…" : "重新获取价格"):access.retryOffered ? "重新发起购买":"立即购买"
         return Button {
@@ -1626,12 +1491,12 @@ struct Introduction:View {
         .buttonStyle(SupportPress(reduced:reduceMotion))
         .sensoryFeedback(.success,trigger:thanking) { wasPaid,isPaid in !wasPaid && isPaid }
         .frame(maxWidth:248)
-        .disabled(isPreview || access.busy || (!unlocked && access.loading))
+        .disabled(access.busy || (!unlocked && access.loading))
         .accessibilityHint(Text(unlocked ? "关闭支持页":retry || pending ? "重新核验商店信息，不会发起购买":"通过 App Store 一次性买断"))
         .padding(.top,compact ? 14:34)
     }
     private func supportPage(compact:Bool)->some View {
-        let unlocked=accessState == .unlocked
+        let unlocked=access.state == .unlocked
         return VStack(spacing:0) {
             if !unlocked || thanking,let price=displayedPrice {
                 Text(verbatim:price)
@@ -1689,13 +1554,13 @@ struct Introduction:View {
             .allowsHitTesting(!thanking)
             .accessibilityHidden(thanking)
             .animation(.easeOut(duration:0.20),value:thanking)
-            if !isPreview,let message=access.message {detail(LocalizedStringKey(message))}
-            else if !isPreview,access.waitingForApproval {detail("交易正在等待确认，可以先继续使用。")}
+            if let message=access.message {detail(LocalizedStringKey(message))}
+            else if access.waitingForApproval {detail("交易正在等待确认，可以先继续使用。")}
         }
         .fixedSize(horizontal:false,vertical:true)
     }
     @ViewBuilder private var restoreLink:some View {
-        if access.isStore && !isPreview && accessState != .unlocked {
+        if access.isStore && access.state != .unlocked {
             Button {
                 Task {await access.restore()}
             } label:{
@@ -1812,55 +1677,14 @@ struct Introduction:View {
             arrangement{
                 ConnectionCableIllustration(compact:horizontal)
                     .transaction { $0.animation=nil }
-                // Keep the cable and text frame in place; only the final instruction
-                // changes the page, and all intermediate statuses share one line.
-                ZStack {
-                    connectionProgress(size:connectionTitleSize,measuring:true)
-                    unplugInstruction(size:connectionTitleSize)
+                VStack(spacing:13) {
+                    GuideHeading(text:LocalizedStringKey(connection.title),size:connectionTitleSize,weight:.semibold)
+                    detail(LocalizedStringKey(connection.detail))
                 }
-                .hidden()
-                .accessibilityHidden(true)
-                .allowsHitTesting(false)
                 .frame(maxWidth:horizontal ? 365:.infinity)
-                .overlay(alignment:horizontal ? .center : .top) {
-                    ZStack {
-                        if connection.step == .ready {
-                            unplugInstruction(size:connectionTitleSize)
-                                .transition(guideTransition(reduceMotion:reduceMotion))
-                        } else {
-                            connectionProgress(size:connectionTitleSize)
-                                .transition(guideTransition(reduceMotion:reduceMotion))
-                        }
-                    }
-                }
+                .fixedSize(horizontal:false,vertical:true)
             }
         }
-    }
-    private func connectionProgress(size:CGFloat,measuring:Bool=false)->some View {
-        VStack(spacing:13){
-            GuideHeading(text:"请先使用数据线连接到电脑",size:size,weight:.semibold)
-            Text("已记住该设备")
-                .font(.body.weight(.regular))
-                .hidden()
-                .accessibilityHidden(true)
-                .overlay {
-                    Text(verbatim:measuring ? "" : connection.inlineStatus)
-                        .font(.body.weight(.regular))
-                        .foregroundStyle(.white.opacity(0.72))
-                        .contentTransition(.opacity)
-                        .accessibilityHidden(measuring || connection.inlineStatus.isEmpty)
-                }
-        }
-        .frame(maxWidth:.infinity)
-        .fixedSize(horizontal:false,vertical:true)
-    }
-    private func unplugInstruction(size:CGFloat)->some View {
-        VStack(spacing:13){
-            GuideHeading(text:"现在可以拔出数据线了",size:size,weight:.semibold)
-            detail("可通过 Wi‑Fi 或蓝牙继续使用，也可以保留有线连接。推荐有线：更稳定、响应更快。")
-        }
-        .frame(maxWidth:.infinity)
-        .fixedSize(horizontal:false,vertical:true)
     }
     var body:some View {
         if stage == .gestures {
@@ -1957,41 +1781,21 @@ struct Introduction:View {
         .sheet(isPresented:$showDetails) {supportDetails}
         .task {
             if stage == .welcome { _ = Self.githubMark }
-            if stage == .support,!isPreview,access.isStore {
+            if stage == .support,access.isStore {
                 if access.state == .checking {_ = await access.refreshEntitlements()}
                 if access.state == .free {await access.loadProducts()}
             }
-            #if DEBUG && !PAD_STORE_DISTRIBUTION
-            if isPreview && ProcessInfo.processInfo.arguments.contains("--preview-guide-pages") {
-                print("GUIDE_PAGE \(stage) published=\(sourcePublished) mark=\(Self.githubMark != nil) preview=\(isPreview)")
-            }
-            #endif
         }
-        .onChange(of:state){_,_ in updateConnection()}
-        .onChange(of:paired){_,_ in updateConnection()}
-        .task(id:DwellKey(step:connection.step,active:scenePhase == .active)){
-            guard scenePhase == .active else{return}
-            if stage != .connection {
-                if stage == .welcome && !welcomeVisible {
-                    try? await Task.sleep(for:.milliseconds(50))
-                    guard !Task.isCancelled else{return}
-                    withAnimation(.easeInOut(duration:reduceMotion ? 0.36:0.78)){welcomeVisible=true}
-                }
-                guard stage != .support,!hasReadTime else{return}
-                try? await Task.sleep(for:.milliseconds(GuideCompletion.manualDwellMilliseconds(stage:stage,reduceMotion:reduceMotion)))
+        .task(id:scenePhase) {
+            guard scenePhase == .active,stage == .welcome,!hasReadTime else{return}
+            if !welcomeVisible {
+                try? await Task.sleep(for:.milliseconds(50))
                 guard !Task.isCancelled else{return}
-                withAnimation(.easeOut(duration:0.2)){hasReadTime=true}
-                return
+                withAnimation(.easeInOut(duration:reduceMotion ? 0.36:0.78)){welcomeVisible=true}
             }
-            let displayed=connection.step
-            if displayed == .ready && hasReadTime{return}
-            try? await Task.sleep(for:.milliseconds(connection.dwellMilliseconds))
-            guard !Task.isCancelled,connection.step==displayed else{return}
-            if displayed == .ready {
-                withAnimation(.easeOut(duration:0.2)){hasReadTime=true}
-            } else {
-                updateConnection(elapsed:true)
-            }
+            try? await Task.sleep(for:.milliseconds(GuideCompletion.manualDwellMilliseconds(stage:stage,reduceMotion:reduceMotion)))
+            guard !Task.isCancelled else{return}
+            withAnimation(.easeOut(duration:0.2)){hasReadTime=true}
         }
     }
 }
@@ -2135,13 +1939,6 @@ private struct PhoneInputDeck:View {
 }
 
 @main struct MinimalTouchPhone:App {
-    #if DEBUG && !PAD_STORE_DISTRIBUTION
-    @State private var previewKeyboardLesson=ProcessInfo.processInfo.arguments.contains("--preview-keyboard-lesson")
-    private let previewOnboarding=ProcessInfo.processInfo.arguments.contains("--preview-onboarding")
-    #else
-    private let previewKeyboardLesson=false
-    private let previewOnboarding=false
-    #endif
     @State private var keyboardShown=false
     @State private var heldKeyboard=PadHeldKeys()
     private func releaseKeyboardKeys() {
@@ -2174,20 +1971,16 @@ private struct PhoneInputDeck:View {
     @Environment(\.scenePhase) var phase
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @AppStorage("didFinishPhoneOnboarding_v1") private var savedCompletion=false
-    @State private var completedThisLaunch=false
     @State private var reminders=SupportReminders()
     @State private var phoneVisit=PhoneSupportVisit()
     private var isPhone:Bool {UIDevice.current.userInterfaceIdiom == .phone}
     @State private var showingReminder=false
-    private var finished:Bool{
-        GuideCompletion.finished(persisted:savedCompletion,preview:previewOnboarding,
-                                 completedThisLaunch:completedThisLaunch) && !showingReminder
-    }
+    private var finished:Bool {savedCompletion && !showingReminder}
     private var visiblePage:GuidePage {
         showingReminder ? .support:step
     }
     @MainActor private func checkOnOpen() async {
-        guard phase == .active,!previewOnboarding,access.isStore else{return}
+        guard phase == .active,access.isStore else{return}
         let now=Date()
         if isPhone {phoneVisit.open(at:.now,usingPad:finished)}
         let newVisit = !isPhone && reminders.open(at:now)
@@ -2228,15 +2021,7 @@ private struct PhoneInputDeck:View {
             showingReminder=true
         }
     }
-    @State private var step:GuidePage = {
-        #if DEBUG && !PAD_STORE_DISTRIBUTION
-        let arguments=ProcessInfo.processInfo.arguments
-        guard PadAccess.allowsPreview,arguments.contains("--preview-onboarding") else{return .welcome}
-        if arguments.contains("--preview-support-page"){return .support}
-        if arguments.contains("--preview-gesture-practice") || arguments.contains("--preview-notification-gesture") || arguments.contains("--preview-four-finger-gesture") || arguments.contains("--preview-gesture-completion"){return .gestures}
-        #endif
-        return .welcome
-    }()
+    @State private var step:GuidePage = .welcome
     @State private var lastAdvance=Date.distantPast
     @State private var indicator:PadIndicatorKind?
     @State private var indicatorIdentity=UUID()
@@ -2247,18 +2032,13 @@ private struct PhoneInputDeck:View {
     private func advance() {
         if visiblePage != .support && Date().timeIntervalSince(lastAdvance)<0.22{return}
         lastAdvance=Date()
-        if visiblePage == .gestures && !previewOnboarding && !access.canOfferSupport {
+        if visiblePage == .gestures && !access.canOfferSupport {
             finishGuide()
             return
         }
         if visiblePage != .support {
             withAnimation(.easeInOut(duration:reduceMotion ? 0.36:0.78)){
-                #if DEBUG && !PAD_STORE_DISTRIBUTION
-                let pages=ProcessInfo.processInfo.arguments.contains("--preview-guide-pages")
-                #else
-                let pages=false
-                #endif
-                if let next=GuideCompletion.next(after:step,preview:previewOnboarding,previewPages:pages) {
+                if let next=step.next {
                     step=next
                 }
             }
@@ -2270,13 +2050,10 @@ private struct PhoneInputDeck:View {
     @MainActor private func finishGuide() {
         withAnimation(.easeInOut(duration:reduceMotion ? 0.36:0.78)){
             previousRoute=route
-            completedThisLaunch=true
-            if !previewOnboarding {
-                if !isPhone && !savedCompletion && access.state == .free {SupportReminders.postpone(now:Date())}
-                savedCompletion=true
-                showingReminder=false
-                access.dismissSupport()
-            }
+            if !isPhone && !savedCompletion && access.state == .free {SupportReminders.postpone(now:Date())}
+            savedCompletion=true
+            showingReminder=false
+            access.dismissSupport()
         }
     }
     @MainActor private func syncScreen() {
@@ -2316,128 +2093,20 @@ private struct PhoneInputDeck:View {
             present(.route(connected:current != "offline",icon:icon))
         }
     }
-    #if DEBUG && !PAD_STORE_DISTRIBUTION
-    // Hit-test the actual window and activate only the local close button.
-    // InputCheck never generates text or remote key events.
-    @MainActor private func checkTrialLayout() async {
-        guard ProcessInfo.processInfo.arguments.contains("--verify-input") else{return}
-        for _ in 0..<40 {
-            try? await Task.sleep(for:.milliseconds(250))
-            if Task.isCancelled {return}
-            if UIApplication.shared.applicationState == .active && finished && model.allowed {break}
-        }
-        print("INPUT_CHECK active=\(UIApplication.shared.applicationState == .active) ready=\(model.allowed) guideDone=\(finished) wired=\(model.info.contains("USB"))")
-        guard UIApplication.shared.applicationState == .active,finished,model.allowed,!keyboardShown,
-              let window=UIApplication.shared.connectedScenes.compactMap({$0 as? UIWindowScene})
-                .filter({$0.activationState == .foregroundActive}).flatMap(\.windows)
-                .first(where:{$0.isKeyWindow && $0.windowLevel == .normal}) else{return}
-        let grid:[CGFloat]=[0.16,0.5,0.84]
-        func padHits()->Int {
-            grid.flatMap{x in grid.map{y in CGPoint(x:window.bounds.width*x,y:window.bounds.height*y)}}
-                .filter{window.hitTest($0,with:nil) is TouchSurface}.count
-        }
-        let before=padHits()
-        func surface(_ v:UIView)->PadKeyboardTouch.Surface? {
-            if let found=v as? PadKeyboardTouch.Surface {return found}
-            for sub in v.subviews {if let found=surface(sub){return found}}
-            return nil
-        }
-        func sampleTransition() async -> [Int] {
-            var positions=[Int]()
-            for _ in 0..<15 {
-                try? await Task.sleep(for:.milliseconds(34))
-                guard !Task.isCancelled else {break}
-                if let layer=surface(window)?.layer.presentation(),let root=window.layer.presentation() {
-                    positions.append(Int(layer.convert(CGPoint.zero,to:root).y.rounded()))
-                }
-            }
-            return positions
-        }
-        try? await Task.sleep(for:.milliseconds(750))
-        guard !Task.isCancelled,phase == .active else{return}
-        toggleKeyboard(true)
-        let entering=await sampleTransition()
-        try? await Task.sleep(for:.milliseconds(450))
-        guard !Task.isCancelled,phase == .active else{return}
-        print("INPUT_CHECK entering=\(entering)")
-        func inspect(_ keyboard:PadKeyboardTouch.Surface)->Bool {
-            let size=keyboard.bounds.size
-            func center(_ r:CGRect)->CGPoint {
-                let frame=KeyboardPhotoMap.local(r,in:size)
-                return CGPoint(x:frame.midX,y:frame.midY)
-            }
-            func receiver(_ point:CGPoint)->UIView? {
-                window.hitTest(keyboard.convert(point,to:window),with:nil)
-            }
-            let targets=KeyboardPhotoMap.targets
-            let valid=targets.filter { key,rect in
-                let point=center(rect)
-                return receiver(point) === keyboard && KeyboardPhotoMap.hit(point,size:size)==key
-            }.count
-            let gap=CGPoint(x:2,y:2)
-            let close=receiver(center(KeyboardPhotoMap.touchID)) === keyboard.hideKey
-            let photo=KeyboardProductPhoto.cachedPhoto?.width ?? 0
-            let frame=keyboard.convert(keyboard.bounds,to:window)
-            print("INPUT_CHECK frame=\(frame) window=\(window.bounds.size) safe=\(window.safeAreaInsets)")
-            print("INPUT_CHECK keys=\(valid)/\(targets.count) gapCaptured=\(receiver(gap) === keyboard) close=\(close) photo=\(photo) size=\(size)")
-            let pad=window.hitTest(CGPoint(x:window.bounds.midX,y:window.bounds.maxY-26),with:nil)
-            print("INPUT_CHECK below=\(pad is TouchSurface)")
-            return close
-        }
-        if let keyboard=surface(window) {_=inspect(keyboard)}
-        // Exercise a live orientation switch on a phone. Restore the starting
-        // orientation before leaving InputCheck. No global settings are changed.
-        var restore:UIInterfaceOrientationMask?
-        let scene=window.windowScene
-        if let scene,UIDevice.current.userInterfaceIdiom == .phone,
-           max(window.bounds.width,window.bounds.height)>min(window.bounds.width,window.bounds.height)*1.7 {
-            let orientation:UIInterfaceOrientation
-            if #available(iOS 26.0,*) {orientation=scene.effectiveGeometry.interfaceOrientation}
-            else {orientation=scene.interfaceOrientation}
-            if orientation != .unknown {
-                restore=UIInterfaceOrientationMask(rawValue:1<<orientation.rawValue)
-                scene.requestGeometryUpdate(.iOS(interfaceOrientations:orientation.isPortrait ? .landscapeRight:.portrait)) {
-                    print("INPUT_CHECK rotation skipped", $0.localizedDescription)
-                }
-            }
-        }
-        defer {if let restore {scene?.requestGeometryUpdate(.iOS(interfaceOrientations:restore))}}
-        try? await Task.sleep(for:.milliseconds(1500))
-        guard !Task.isCancelled,phase == .active else{return}
-        if let current=surface(window) {_=inspect(current)}
-        try? await Task.sleep(for:.seconds(9))
-        guard !Task.isCancelled,phase == .active else{return}
-        // A rotation, a route change or reopening can replace the UIKit view.
-        // Test the live button at its current coordinates, never a stale view.
-        if let current=surface(window),keyboardShown,inspect(current) {
-            current.hideKey.sendActions(for:.touchUpInside)
-            print("INPUT_CHECK localDismiss=\(!keyboardShown)")
-        }
-        let leaving=await sampleTransition()
-        print("INPUT_CHECK leaving=\(leaving)")
-        print("INPUT_CHECK pad=\(before)/9 afterClose=\(padHits())/9 hidden=\(surface(window)==nil)")
-        if keyboardShown {toggleKeyboard(false)}
-    }
-    #endif
     var body:some Scene {
         WindowGroup {
             GeometryReader { geo in
                 ZStack {
                     PhoneInputDeck(safe:geo.safeAreaInsets,
-                        ready:finished && !previewKeyboardLesson && model.allowed && phase == .active,
+                        ready:finished && model.allowed && phase == .active,
                         shown:finished && keyboardShown,held:Set(heldKeyboard.ordered),
                         model:model,edge:keyEdge,toggle:toggleKeyboard,release:releaseKeyboardKeys)
                     if !finished {
-                        Introduction(stage:visiblePage,state:model.guideStatus,paired:model.wiredRegistered,rememberedHostID:model.rememberedHostID,connected:model.allowed,send:model.send,advance:advance,access:access,isPreview:previewOnboarding)
+                        Introduction(stage:visiblePage,connection:model.connection,send:model.send,advance:advance,access:access)
                             .id(visiblePage)
                             .transition(visiblePage == .support ? .opacity.animation(.easeOut(duration:reduceMotion ? 0.10:0.24)) : guideTransition(reduceMotion:reduceMotion))
                     }
-                    #if DEBUG && !PAD_STORE_DISTRIBUTION
-                    if finished && previewKeyboardLesson {
-                        GesturePractice(connected:model.allowed,send:{_,_,_ in},done:{previewKeyboardLesson=false})
-                    }
-                    #endif
-                    if let indicator,finished && !previewKeyboardLesson {
+                    if let indicator,finished {
                         PadIndicator(kind:indicator).id(indicatorIdentity)
                     }
                 }
@@ -2450,14 +2119,11 @@ private struct PhoneInputDeck:View {
                 previousRoute=route;model.start();syncScreen()
                 DispatchQueue.global(qos:.userInitiated).async { _=KeyboardProductPhoto.cachedPhoto }
             }
-            #if DEBUG && !PAD_STORE_DISTRIBUTION
-            .task(id:phase) { if phase == .active {await checkTrialLayout()} }
-            #endif
             .onDisappear{if keyboardShown {toggleKeyboard(false)};UIApplication.shared.isIdleTimerDisabled=false;indicatorTask?.cancel();routeTask?.cancel()}
-            .task { if !previewOnboarding {await access.runStore()} }
+            .task { await access.runStore() }
             .task(id:phase) {await checkOnOpen()}
             .onChange(of:access.closeAfterUnlock) {_,close in
-                if close,!previewOnboarding,visiblePage == .support,!finished {
+                if close,visiblePage == .support,!finished {
                     finishGuide()
                 }
             }
@@ -2476,9 +2142,6 @@ private struct PhoneInputDeck:View {
                 syncScreen();routeChanged()
             }
             .onChange(of:model.info){_,_ in
-                #if DEBUG && !PAD_STORE_DISTRIBUTION
-                print("PAD_ROUTE transport=\(route) active=\(phase == .active) connected=\(model.allowed) inputEnabled=\(phase == .active && model.allowed && finished)")
-                #endif
                 routeChanged()
                 if keyboardShown {
                     releaseKeyboardKeys()

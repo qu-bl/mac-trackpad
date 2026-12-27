@@ -4,6 +4,9 @@ cd "${0:A:h}/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 python3 -B Tests/TestMobileWiFi.py
+python3 -B Tests/replay-usb.py
+swiftc -parse-as-library Sources/{Wire,Wireless,NativeUSB}.swift Tests/NativeUSBChecks.swift -o "$tmp/native"
+"$tmp/native"
 swiftc -parse-as-library Sources/{ControllerUSBRegistry,Wire,Wireless,NativeUSB}.swift Tests/ControllerSlots.swift -o "$tmp/slots"
 "$tmp/slots"
 swiftc -parse-as-library Sources/{ControllerUSBRegistry,Wire,Wireless,NativeUSB,RemoteKeyboard,MobileFrames,MobilePairing}.swift Tests/MobileBLE.swift -o "$tmp/mobile-ble"
@@ -20,6 +23,6 @@ swiftc Sources/{Wire,RemoteKeyboard}.swift Tests/Keyboard/main.swift -o "$tmp/ke
 "$tmp/keyboard"
 if [[ -d Artwork/KeyboardReference ]]; then
     cp Artwork/KeyboardReference/AppleMagicKeyboard-MXCK3.png "$tmp/"
-    swiftc -parse-as-library -D PAD_MULTIPLATFORM Sources/RemoteKeyboard.swift Tests/Keyboard/Masks.swift -o "$tmp/masks"
+    swiftc -parse-as-library Sources/RemoteKeyboard.swift Tests/Keyboard/Masks.swift -o "$tmp/masks"
     "$tmp/masks"
 fi

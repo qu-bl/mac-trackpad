@@ -13,16 +13,12 @@
   let route={connected:false,paired:false,route:'offline'};
   let step=0,launchDone=false,shown=false,accepting=false;
   let guideTimer=0,dwellTimer=0,copyTimer=0,toastTimer=0,signalTimer=0,dueTimer=0,due=0;
-  let pairPhase=0,phaseDue=0,passed=false;
+  let passed=false;
   let firstActivation=true,wasPortrait,blocking=false;
   const fingers=new Map();
   const hand=PadHand.create($('hand'),()=>toast('无法渲染 3D 小手，请按文字提示操作。'));
   const post=data=>{if(bridge)bridge.post(JSON.stringify(data))};
   const haptic=()=>{if(active)post({type:'haptic'})};
-  const support=PadSupport.create({
-    post,haptic,finish,closeSheet,cancelVisit,maybeRemind,
-    visible:()=>screen==='support',isActive:()=>active
-  });
   const send=(key,x=0,y=0)=>{
     if(active&&canPractice())post({type:'send',key,x,y});
   };
@@ -30,6 +26,7 @@
     send:(key,x,y)=>{if(screen==='pad'&&shown){if(key==='keyboardDown')send('keyboardVisible',1,0);send(key,x,y)}}});
   const currentPad=()=>shown ? deck.pad : {x:0,y:0,width:innerWidth,height:innerHeight};
   const gestures=PadGestures.create({
+    shortSwipe:()=>device?.platform==='harmony'&&device.tablet,
     send,haptic,keyboard:()=>toggleKeys(true),progress:passStep,
     size:()=>({...currentPad(),bounded:shown,corner:shown?deck.corner:0}),
     contacts:(count,points)=>{
@@ -43,6 +40,14 @@
   }
   function canPractice(){return route.connected&&route.paired}
   function inputEnabled(){return active&&canPractice()&&$('cover').hidden&&(screen==='pad'||(screen==='lesson'&&step<lessons.length))}
+  // Only send transitions, never a bridge call on each touch.
+  let guarded=false;
+  function syncGuard(){
+    const enabled=!!inputEnabled();
+    if(enabled===guarded)return;
+    guarded=enabled;
+    post({type:'gestureGuard',enabled});
+  }
   function clearInput(keepPractice=false){
     if(fingers.size)blocking=true;
     fingers.clear();keys.reset();gestures.reset(!keepPractice);
@@ -79,12 +84,13 @@
     $('surface').classList.toggle('input',next==='pad'||next==='lesson');
     if(next==='welcome'){dwell('begin',1500);PadMotion.cable()}
     if(next==='connection'){
-      PadMotion.cable();pairPhase=0;phaseDue=performance.now()+2400;
+      PadMotion.cable();
       $('learn').classList.remove('ready');
       pairProgress();
     }
     if(next==='lesson'){step=0;showLesson()}
-    if(next==='support'){accepting=true;support.show()}
+    if(next==='support')accepting=true;
+    syncGuard();
   }
   function dwell(id,ms){
     accepting=false;$(id).classList.remove('ready');clearTimeout(dwellTimer);
@@ -92,23 +98,13 @@
   }
   function pairProgress(){
     if(screen!=='connection')return;
-    clearTimeout(guideTimer);
-    const linked=route.paired&&route.connected;
-    if(!linked&&pairPhase>0){
-      pairPhase=0;phaseDue=performance.now();
-      clearTimeout(dwellTimer);accepting=false;$('learn').classList.remove('ready')
-    }
-    const now=performance.now();
-    if(now>=phaseDue&&linked&&pairPhase<4){
-      ++pairPhase;phaseDue=now+[0,2400,1500,1600,2000][pairPhase];
-      if(pairPhase===4)dwell('learn',2000)
-    }
-    const ready=pairPhase===4;
-    $('connectTitle').textContent=ready?'现在可以拔出数据线了':'请先使用数据线连接到电脑';
-    $('connectTitle').parentElement.classList.toggle('good',ready);
-    $('connectionState').textContent=ready?'可通过 Wi‑Fi 或蓝牙继续使用，也可以保留有线连接。推荐有线：更稳定、响应更快。':
-      ['','正在连接电脑','已建立连接','已记住该设备'][pairPhase];
-    if(linked&&!ready)guideTimer=setTimeout(pairProgress,Math.max(10,Math.ceil(phaseDue-now)))
+    accepting=canPractice();
+    $('learn').classList.toggle('ready',accepting);
+    $('connectTitle').parentElement.classList.toggle('good',accepting);
+    $('connectTitle').textContent=accepting?'已连接':route.paired?'正在重新连接':'请用数据线连接电脑';
+    $('connectionState').textContent=accepting
+      ? route.route==='usb'?'拔线后可通过 Wi‑Fi 或蓝牙自动重连。':route.route==='bluetooth'?'正在使用蓝牙。':'正在使用 Wi‑Fi。'
+      : route.paired?'请保持两台设备在同一局域网，或插入数据线。':'打开电脑端的极简触控板，连接后会自动记住这台设备。';
   }
   function playHand(){
     if(active&&screen==='lesson'&&!shown)hand.play()
@@ -117,6 +113,7 @@
     hand.layout(frame(step,innerWidth,innerHeight),innerWidth,innerHeight)
   }
   function showLesson(){
+    syncGuard();
     const finale=step===lessons.length;
     passed=false;gestures.setLesson(finale?-1:step);
     const l=lessons[step];
@@ -126,9 +123,9 @@
     hand.show(step,matchMedia('(prefers-reduced-motion: reduce)').matches);
     placeHand();playHand();
     if(finale){
-      PadMotion.play('lesson');
+      PadMotion.play();
       guideTimer=setTimeout(()=>{
-        if(canOffer())showPage('support');else finish()
+        if(PadSupport.available())showPage('support');else finish()
       },3040)
     }
   }
@@ -146,14 +143,13 @@
     if(!launchDone){launchDone=true;post({type:'completed'})}
     due=0;clearTimeout(dueTimer);showPage('pad')
   }
-  function canOffer(){return support.available()}
   function cancelVisit(){due=0;clearTimeout(dueTimer)}
   function maybeRemind(){
     clearTimeout(dueTimer);
     if(!active||!due||screen!=='pad')return;
     const left=due-performance.now();
     if(left>0){dueTimer=setTimeout(maybeRemind,Math.ceil(left));return}
-    if(!canOffer())return;
+    if(!PadSupport.available())return;
     if(blocking||fingers.size||keys.held()||!$('cover').hidden){
       dueTimer=setTimeout(maybeRemind,100);return
     }
@@ -166,9 +162,9 @@
   }
   function openSheet(title){
     release();$('sheetTitle').textContent=title;
-    $('aboutSupport').hidden=false;$('cover').hidden=false;$('sheet').scrollTop=0;
+    $('aboutSupport').hidden=false;$('cover').hidden=false;syncGuard();$('sheet').scrollTop=0;
   }
-  function closeSheet(){$('cover').hidden=true}
+  function closeSheet(){$('cover').hidden=true;syncGuard()}
   function signal(type){
     if(screen!=='pad'||shown)return;
     const paths={
@@ -199,11 +195,14 @@
     wasPortrait=innerWidth<=innerHeight;
   }
   function maxInset(v,k){return Math.max(0,Math.min(v,((k==='top'||k==='bottom')?innerHeight:innerWidth)/3))}
-  function setActive(value){
+  function setActive(value,newVisit=true){
     if(active===value)return;
-    if(!value){release();cancelVisit();hand.pause();blocking=false}
-    active=value;
-    if(active){visit();playHand();pairProgress();support.resume()}
+    if(!value){release();clearTimeout(dueTimer);hand.pause();blocking=false}
+    active=value;syncGuard();
+    if(active){
+      if(newVisit)visit();else maybeRemind();
+      playHand();pairProgress()
+    }
   }
   function receive(event){
     if(!event||typeof event!=='object')return;
@@ -218,7 +217,7 @@
       case 'connection':{
         const changed=route.route!==event.route||route.connected!==event.connected||route.paired!==event.paired||route.host!==event.host;
         if(changed){release();if(!event.connected)blocking=false}
-        route=event;
+        route=event;syncGuard();
         if(changed&&screen==='pad')signal(canPractice()?route.route:'offline');
         if(screen==='connection')pairProgress();
         if(screen==='lesson'&&step<lessons.length){
@@ -226,13 +225,12 @@
         }
         break
       }
-      case 'active':setActive(!!event.active&&!document.hidden);break;
-      case 'store':support.update(event);break;
+      case 'active':setActive(!!event.active&&!document.hidden,event.newVisit!==false);break;
       case 'notice':toast(event.message);break;
       case 'back':
         if(!$('cover').hidden)closeSheet();
         else if(shown)toggleKeys(false,screen==='lesson');
-        else if(screen==='support'){if(support.dismissible())finish()}
+        else if(screen==='support')finish();
         else if(screen==='connection')showPage('welcome');
         else return false;
         return true
@@ -273,7 +271,7 @@
   root.addEventListener('resize',resize);
   root.addEventListener('pagehide',()=>setActive(false));
   root.addEventListener('pageshow',()=>{if(!firstActivation&&bridge)post({type:'ready'});firstActivation=false});
-  function next(){if(!accepting)return;if(screen==='welcome')showPage('connection');else if(screen==='connection'&&canPractice()&&pairPhase===4)showPage('lesson');else if(screen==='support'&&support.dismissible())finish()}
+  function next(){if(!accepting)return;if(screen==='welcome')showPage('connection');else if(screen==='connection'&&canPractice())showPage('lesson');else if(screen==='support')finish()}
   document.addEventListener('click',e=>{
     if(!active)return;
     const btn=e.target.closest('button');
@@ -292,7 +290,9 @@
         copyTimer=setTimeout(()=>$('copyTitle').textContent='复制 Mac 端下载链接',2600);break;
       case 'why':if(screen==='support'&&$('cover').hidden)openSheet(btn.textContent);break;
       case 'done':closeSheet();break;
-      default:if(screen==='support'&&$('cover').hidden)support.tap(btn.id);break;
+      case 'qianji':
+        if(screen==='support'&&$('cover').hidden){finish();post({type:'qianji'})}
+        break;
     }
   });
   setInterval(()=>{

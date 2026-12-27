@@ -105,7 +105,7 @@ console.log('PASS 960 open/half fold layouts, cover, rotation, tablet, wire tags
 const ui=source('pages/Index'), lan=source('core/Discovery');
 assert.ok(ui.includes("methodList: ['post']"));
 assert.ok(ui.includes('blockNetwork(true)')&&ui.includes('fileAccess(false)'));
-assert.ok(!ui.includes("state: string = 'unlocked'")&&!ui.includes('innerHTML'));
+assert.ok(!ui.includes('innerHTML'));
 assert.ok(lan.includes('skipRemoteValidation: false') && !lan.includes('skipRemoteValidation: true'));
 assert.ok(lan.indexOf('matches(der(peer.data), pin)') < lan.indexOf('link.send(this.credential'));
-console.log('PASS bridge, TLS pin ordering, offline store guards');
+console.log('PASS bridge, TLS pin ordering, local page restrictions');

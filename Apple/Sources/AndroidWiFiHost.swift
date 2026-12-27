@@ -13,10 +13,13 @@ struct AndroidWiFiIdentity {
         guard status==errSecSuccess else{throw CocoaError(.fileWriteUnknown)}
         return d
     }
-    static func privateFolder(for platform:ControllerPlatform) throws ->URL {
+    static func privateFolder(for platform:ControllerPlatform,account:String="") throws ->URL {
         let base=try FileManager.default.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true)
         guard platform != .apple else{throw CocoaError(.fileNoSuchFile)}
-        let dir=base.appendingPathComponent(platform == .harmony ? "BolinTrackpad/HarmonyWiFi":"BolinTrackpad/AndroidWiFi",isDirectory:true)
+        guard account.isEmpty || UUID(uuidString:account) != nil else{throw CocoaError(.fileReadCorruptFile)}
+        let root=account.isEmpty ? "BolinTrackpad":"BolinTrackpad/Peers/"+account
+        let dir=base.appendingPathComponent(root,isDirectory:true)
+            .appendingPathComponent(platform == .harmony ? "HarmonyWiFi":"AndroidWiFi",isDirectory:true)
         let fm=FileManager.default
         try fm.createDirectory(at:dir,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
         let attrs=try fm.attributesOfItem(atPath:dir.path)
@@ -27,9 +30,14 @@ struct AndroidWiFiIdentity {
         }
         return dir
     }
-    static func forgetPairingToken(for platform:ControllerPlatform) throws {
-        let token=try privateFolder(for:platform).appendingPathComponent("paired-token")
-        if FileManager.default.fileExists(atPath:token.path){try FileManager.default.removeItem(at:token)}
+    static func forgetPairingToken(for platform:ControllerPlatform,account:String="") throws {
+        let folder=try privateFolder(for:platform,account:account)
+        for file in ["paired-token","key.pem","certificate.pem","server.cnf"] {
+            do {try FileManager.default.removeItem(at:folder.appendingPathComponent(file))}
+            catch CocoaError.fileNoSuchFile {}
+        }
+        // rmdir only removes empty directories.
+        if !account.isEmpty { _=rmdir(folder.path);_=rmdir(folder.deletingLastPathComponent().path) }
     }
     // Include only on-device private IPv4 addresses for stacks that verify an IP as the TLS peer.
     static func privateAddresses()->[String] {
@@ -52,8 +60,8 @@ struct AndroidWiFiIdentity {
         }
         return Array(result.sorted().prefix(6))
     }
-    static func load(for platform:ControllerPlatform) throws -> Self {
-        let folder=try privateFolder(for:platform)
+    static func load(for platform:ControllerPlatform,account:String="") throws -> Self {
+        let folder=try privateFolder(for:platform,account:account)
         let cert=folder.appendingPathComponent("certificate.pem"),key=folder.appendingPathComponent("key.pem")
         let tokenFile=folder.appendingPathComponent("paired-token")
         let fm=FileManager.default

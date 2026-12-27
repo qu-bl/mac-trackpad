@@ -31,7 +31,7 @@ static io_service_t find(bool accessory,const char *serial){
  while((s=IOIteratorNext(it))){
   uint32_t v=prop(s,CFSTR("idVendor")),p=prop(s,CFSTR("idProduct"));
   bool isAccessory=v==0x18d1&&(p==0x2d00||p==0x2d01);
-  // Only the enrolled device can be switched. USB-port and mode numbers are transport details, not identity.
+  // Only the exact USB candidate can be switched. USB-port and mode numbers are transport details, not identity.
   bool good=v!=0x05ac && serial_matches(s,serial) && accessory==isAccessory;
   if(good&&!match)match=s;
   else {if(good)duplicate=true;IOObjectRelease(s);}
@@ -114,7 +114,7 @@ static int read_accessory(io_service_t s,uint8_t hello[68]){
 }
 int main(int argc,char **argv){
  if(argc!=3||!argv[2][0]||strlen(argv[2])>=256||(strcmp(argv[1],"connect")&&strcmp(argv[1],"identify"))){
-  fprintf(stderr,"Usage: aoa-transport connect|identify ENROLLED-SERIAL\n");return 2;
+  fprintf(stderr,"Usage: aoa-transport connect|identify USB-SERIAL\n");return 2;
  }
  const bool identify=!strcmp(argv[1],"identify");
  io_service_t acc=find(true,argv[2]);
@@ -129,7 +129,7 @@ int main(int argc,char **argv){
  if(fread(hello+4,1,64,stdin)!=64){if(acc)IOObjectRelease(acc);return 11;}
  if(!acc){
   io_service_t s=find(false,argv[2]);
-  if(!s){fprintf(stderr,"Enrolled Android USB device not present\n");return 3;}
+  if(!s){fprintf(stderr,"USB device not present\n");return 3;}
   int r=start(s);IOObjectRelease(s);if(r)return r;
   for(int i=0;i<45&&!acc;i++){usleep(200000);acc=find(true,argv[2]);}
  }
