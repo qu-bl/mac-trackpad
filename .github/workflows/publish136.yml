@@ -1,0 +1,54 @@
+name: Publish Minimal Trackpad v1.0-136
+on:
+  push:
+    branches: ['publish/v1.0-136']
+permissions:
+  contents: write
+concurrency: publish-v1.0-136
+jobs:
+  release:
+    if: github.repository == 'qu-bl/mac-trackpad'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify installers from the exact published revision
+        env:
+          REV: cd389aeb6fe31d2bdf83671fc44815e6abcc487d
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/qu-bl/mac-trackpad/$REV"
+          curl --fail --retry 4 --silent --show-error -O "$base/downloads/MinimalTrackpad-1.0-136.apk"
+          curl --fail --retry 4 --silent --show-error -O "$base/docs/downloads/TouchMac-1.0-136.dmg"
+          curl --fail --retry 4 --silent --show-error -O "$base/docs/downloads/SHA256SUMS.txt"
+          sha256sum --check --strict SHA256SUMS.txt
+          cat > notes.md <<'RELEASE_NOTES'
+          ## 五指听写与十指键盘
+
+          - 五指同时按住约半秒，看到「正在听写」后说话，松手把文字输入电脑。听写中增加手指可取消。
+          - 十指同时按住约半秒呼出键盘。设备需要支持十点触控，系统多指手势可能拦截部分操作。
+          - 中文语音在手机或平板上离线识别，只向已连接的电脑发送识别后的文字。首次授权后请重新按住。Android 听写需 Android 12 或更高版本和可用的本机中文离线识别服务。
+          - 增加 [Linux USB 文字接收脚本](https://github.com/qu-bl/mac-trackpad/tree/v1.0-136/Linux)，当前仅支持文字输入。
+
+          ## 安装
+
+          请同时更新移动端和 Mac 配套端到构建 136。旧版 135 仍用五指打开键盘。
+
+          - **Android** 可下载下方正式签名的 APK，需 Android 8.0 或更高版本。
+          - **macOS** 下载 DMG 后将 TouchMac 拖入「应用程序」，运行并开启辅助功能权限。支持 Apple 芯片和 Intel，需 macOS 26.6 或更高版本。应用已通过 Apple 公证。
+          - **iOS / iPadOS 和鸿蒙** 提供构建 136 的源码，商店版本以各平台实际上架为准。
+
+          [官网](https://qu-bl.github.io/mac-trackpad/) · [使用说明](https://github.com/qu-bl/mac-trackpad/blob/v1.0-136/docs/support.md) · [隐私政策](https://github.com/qu-bl/mac-trackpad/blob/v1.0-136/docs/privacy.md)
+          RELEASE_NOTES
+      - name: Publish verified v1.0-136 assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: qu-bl/mac-trackpad
+        run: |
+          set -euo pipefail
+          if gh release view v1.0-136 >/dev/null 2>&1; then
+            echo 'Release already exists. Nothing was overwritten.'
+            exit 0
+          fi
+          gh release create v1.0-136 --target cd389aeb6fe31d2bdf83671fc44815e6abcc487d \
+            --title '极简触控板 1.0（136）· 五指听写与十指键盘' --notes-file notes.md \
+            MinimalTrackpad-1.0-136.apk TouchMac-1.0-136.dmg SHA256SUMS.txt
