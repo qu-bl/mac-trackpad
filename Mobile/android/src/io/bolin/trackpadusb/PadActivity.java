@@ -222,7 +222,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
         catch (ActivityNotFoundException | SecurityException missing) { notice("没有找到可打开链接的浏览器。"); }
     }
     private void copy(String text) {
-        if (!resumed || !"https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip".equals(text)) return;
+        if (!resumed || !"https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg".equals(text)) return;
         getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("极简触控板", text));
     }
     @SuppressWarnings("deprecation")

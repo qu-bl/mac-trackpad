@@ -16,17 +16,17 @@
 
 ## 直接安装
 
-[下载 Android 1.0（135）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-135.apk)　·　[下载 Mac 0.1.96（90）DMG](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-0.1.96-90.dmg)　·　[SHA-256 校验值](docs/downloads/SHA256SUMS.txt)
+[下载 Android 1.0（135）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-135.apk)　·　[下载 Mac 1.0（135）DMG](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg)　·　[SHA-256 校验值](docs/downloads/SHA256SUMS.txt)
 
 - **Android** 需要 Android 8.0 或更新版本。直接安装 APK 即可，触控板和键盘永久免费。此包使用发行签名，无法覆盖不同签名的调试包。
 - **Mac** 支持 Apple 芯片和 Intel，需 macOS 26.6 或更新版本。已使用 Developer ID 签名并通过 Apple 公证。打开 DMG 后把 TouchMac 拖入「应用程序」，启动并授予辅助功能权限。
-- **连接** 打开两端应用，135 版的两端首次用 USB 数据线连接后自动信任。旧版 Mac 如提示确认，请按面板提示操作。拔线后可自动通过同一局域网或蓝牙重连。Android 8 至 11 支持有线和局域网。Android 和鸿蒙的局域网接收需要 Mac 的 /usr/bin/python3。
+- **连接** 打开两端应用，首次用 USB 数据线连接后自动信任。拔线后可自动通过同一局域网或蓝牙重连。Android 8 至 11 支持有线和局域网。Android 和鸿蒙的局域网接收需要 Mac 的 /usr/bin/python3。
 
 [Google Play 封闭测试报名](https://qu-bl.github.io/mac-trackpad/beta/) · Google Play 封测版与上方 APK 分开发布。用同一 Google 账号加入测试群组，再到 Google Play 确认参加。已有资格可直接确认。仅加群或直装 APK 不计入封测。
 
 ## 源码版本
 
-四端源码共用 [VERSION](VERSION)，当前构建号为 **135**。鸿蒙以三段式版本号 1.0.0 打包。变更版本后运行 `python3 Scripts/version.py`，同步 iOS、macOS、Android 和鸿蒙的工程配置。运行 `python3 Scripts/version.py --check` 可核对一致性。上方下载链接和封测版本以实际发布的安装包为准。
+四端源码共用 [VERSION](VERSION)。鸿蒙商店包使用三段式版本号，四端构建号保持一致。变更版本后运行 `python3 Scripts/version.py`，同步 iOS、macOS、Android 和鸿蒙的工程配置。运行 `python3 Scripts/version.py --check` 可核对一致性。上方下载链接和封测版本以实际发布的安装包为准。
 
 ## 源码目录
 

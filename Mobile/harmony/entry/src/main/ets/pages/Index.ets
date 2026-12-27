@@ -10,7 +10,7 @@ import { Point, command, contacts } from '../core/Wire';
 import { Box, Insets, posture, split } from '../core/Display';
 
 const REPO: string = 'https://github.com/qu-bl/mac-trackpad';
-const MAC_DOWNLOAD: string = 'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip';
+const MAC_DOWNLOAD: string = 'https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg';
 const PAGES: string[] = [REPO, REPO + '/blob/main/docs/privacy.md'];
 
 interface Request {

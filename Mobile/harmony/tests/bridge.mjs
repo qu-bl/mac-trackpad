@@ -71,7 +71,7 @@ assert.ok(last('device').completed);assert.equal(last('device').fold,'half');
 for(const key of ['click','keyboardDown','keyboardUp','enrolled','unknown'])post('send',{key});
 post('contacts',{points:[{x:0.1,y:0.2}]});assert.deepEqual(frames,[5,24,25,23]);
 
-const download='https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip';
+const download='https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg';
 for(const url of ['file:///foo','https://invalid.example',root+'-other',root]){
   post('link',{url});post('copy',{text:url});
 }

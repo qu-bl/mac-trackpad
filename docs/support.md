@@ -1,12 +1,14 @@
 # 极简触控板使用帮助
 
-用手机或平板控制 Mac。打开两端应用，首次用 USB 数据线连接。135 版自动建立信任，若旧版接收端弹出确认提示，请先核对设备。无需注册账号。
+用手机或平板控制 Mac。打开两端应用，首次用 USB 数据线连接后自动建立信任。无需注册账号。
 
 适用版本为 Android 8.0 及以上或 iOS、iPadOS 17.0 及以上，Mac 配套端需要 macOS 26.6 或更新版本，支持 Apple 芯片和 Intel 处理器。
 
+如果旧版手机端复制的链接仍指向旧安装包，请从[官网](https://qu-bl.github.io/mac-trackpad/#download)下载最新版 DMG。
+
 ## Android 和鸿蒙
 
-1. [下载安装 Android APK](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-135.apk)，鸿蒙用户请使用对应的原生客户端。Mac 上请退出旧版接收端，安装[多平台 Mac 配套端 0.1.96（90）](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-0.1.96-90.dmg)，可[核对校验值](./downloads/SHA256SUMS.txt)。
+1. [下载安装 Android APK](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-135.apk)，鸿蒙用户请使用对应的原生客户端。Mac 上请退出旧版接收端，安装[多平台 Mac 配套端 1.0（135）](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg)，可[核对校验值](./downloads/SHA256SUMS.txt)。
 2. 打开 DMG 后将 TouchMac.app 拖入「应用程序」并启动。在「系统设置 → 隐私与安全性 → 辅助功能」允许该应用控制电脑。
 3. 打开移动端应用，用数据线接入支持 USB 配件模式的设备。若系统提示，允许配件连接。看到「已连接」即可继续。
 4. 拔线后可通过同一局域网自动重连。Mac 需要 /usr/bin/python3，若提示安装命令行工具，请完成安装后重启配套端。局域网不可用时，鸿蒙和 Android 12 及以上设备可通过蓝牙重连。请允许蓝牙或附近设备权限。
@@ -17,7 +19,7 @@ Android 和鸿蒙的触控板与键盘永久免费。轻点空白可关闭本次
 
 ## iPhone 和 iPad 第一次连接
 
-[下载 Mac 配套端 0.1.96（90）](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-0.1.96-90.dmg) · [校验文件](./downloads/SHA256SUMS.txt)
+[下载 Mac 配套端 1.0（135）](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg) · [校验文件](./downloads/SHA256SUMS.txt)
 
 打开 DMG 后将 TouchMac.app 拖入「应用程序」。更新前请退出正在运行的配套端。
 

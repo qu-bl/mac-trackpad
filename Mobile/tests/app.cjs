@@ -96,7 +96,7 @@ function intro(platform){
   assert.equal(f.sent('link').at(-1).url,'https://github.com/qu-bl/mac-trackpad/blob/main/docs/privacy.md');
   assert(!f.dom.welcome.hidden&&f.dom.cover.hidden);
   f.click('copy');
-  assert.equal(f.sent('copy').at(-1).text,'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip');
+  assert.equal(f.sent('copy').at(-1).text,'https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg');
   assert.equal(f.dom.copyTitle.textContent,'已复制，在 Mac 上打开即可下载');
   f.click('begin');assert(!f.dom.connection.hidden);
   f.tick(12000);f.click();assert(!f.dom.connection.hidden);

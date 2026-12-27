@@ -30,7 +30,7 @@
 	<key>TouchPadBuyoutProductID</key>
 	<string>io.bolin.minimaltrackpad.phone.unlock</string>
 	<key>TouchPadMacDownloadURL</key>
-	<string>https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip</string>
+	<string>https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg</string>
 	<key>TouchPadSourcePublished</key>
 	<true/>
 	<key>TouchPadSourceURL</key>

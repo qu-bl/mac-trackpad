@@ -64,10 +64,8 @@ assert.equal(originals.length,2);
 for (const entry of originals) {
   const [hash,name] = entry.split(/\s+/);
   assert.equal(createHash('sha256').update(readFileSync('downloads/'+name)).digest('hex'),hash);
-  if (name.endsWith('.zip')) {
-    // Keep the URL embedded in previously shipped apps valid.
-    assert.ok(read('Apple/TouchPhone-Info.plist').includes('/downloads/'+name),name);
-  }
+  // Only older installed clients still use this path.
+  if (name.endsWith('.zip')) assert.equal(name, 'TouchMac-0.1.96-90.zip');
 }
 const packages = read('docs/downloads/SHA256SUMS.txt').trim().split('\n');
 assert.equal(packages.length,2);
@@ -85,7 +83,13 @@ for (const entry of packages) {
   for (const page of ['docs/support.md','README.md','Mobile/android/README.md']) {
     assert.ok(read(page).includes(url), page+' should link to '+name);
   }
-  if (!mac) assert.ok(originals.includes(entry), 'APK checksum manifests must match');
+  if (mac) {
+    for (const client of ['Apple/TouchPhone-Info.plist','Mobile/shared/app.js',
+        'Mobile/android/src/io/bolin/trackpadusb/PadActivity.java',
+        'Mobile/harmony/entry/src/main/ets/pages/Index.ets']) {
+      assert.ok(read(client).includes(url), client+' must copy the published DMG URL');
+    }
+  } else assert.ok(originals.includes(entry), 'APK checksum manifests must match');
 }
 for(const [,link] of site.matchAll(/(?:href|src)="([^"]+)"/g)){
   if (link.startsWith('#')) assert.ok(site.includes('id="'+link.slice(1)+'"'), link);

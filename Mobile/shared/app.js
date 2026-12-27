@@ -285,7 +285,7 @@
     switch(btn.id){
       case 'begin':case 'learn':case 'continue':next();break;
       case 'copy':
-        post({type:'copy',text:'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/TouchMac-0.1.96-90.zip'});clearTimeout(copyTimer);
+        post({type:'copy',text:'https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg'});clearTimeout(copyTimer);
         $('copyTitle').textContent='已复制，在 Mac 上打开即可下载';
         copyTimer=setTimeout(()=>$('copyTitle').textContent='复制 Mac 端下载链接',2600);break;
       case 'why':if(screen==='support'&&$('cover').hidden)openSheet(btn.textContent);break;

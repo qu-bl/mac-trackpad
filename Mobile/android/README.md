@@ -1,6 +1,6 @@
 # 极简触控板 · Android
 
-[下载安装包](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-135.apk) · [Mac 配套端](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-0.1.96-90.dmg)
+[下载安装包](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-135.apk) · [Mac 配套端](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-135.dmg)
 
 首次构建请在仓库根目录运行 `python3 Scripts/prepare.py`。Mac 端使用 [Apple](../../Apple/) 中 TouchMac 的 Debug 方案。
 
