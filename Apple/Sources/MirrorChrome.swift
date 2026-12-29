@@ -96,6 +96,7 @@ struct MirrorSpring {
     }
 }
 
+#if compiler(>=6.4)
 // The video must stay borderless when collapsed. Resolve the platform's actual
 // window corners in an offscreen AppKit container, without displaying a window.
 @available(macOS 27.0, *)
@@ -116,6 +117,8 @@ struct MirrorSpring {
         return radii.topLeft
     }
 }
+
+#endif
 
 // Adapted from Samport v1.2.1, PhoneMirrorHoverRootView and its header.
 // Copyright (c) 2026 Le Chau Kha (lechaukha12). See Samport-LICENSE.txt.
@@ -234,10 +237,12 @@ struct MirrorSpring {
         CATransaction.commit()
         var translation = CGAffineTransform(translationX: screen.minX, y: screen.minY)
         screenPath = clip.copy(using: &translation)
+        #if compiler(>=6.4)
         if #available(macOS 27.0, *), systemRadius == nil {
             systemRadius = MirrorCornerReader.windowRadius(in: bounds, appearance: effectiveAppearance)
             if let systemRadius { backdrop.cornerRadius = systemRadius }
         }
+        #endif
         let spacing = min(36, max(19, (bounds.width - 75) / 3))
         let compact = bounds.width < 180
         for (index, button) in buttons.enumerated() {

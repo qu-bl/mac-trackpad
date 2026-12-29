@@ -7,6 +7,7 @@ from xml.etree import ElementTree
 import shutil
 import subprocess
 import sys
+import threading
 import time
 
 if os.getenv('GITHUB_ACTIONS') != 'true' or os.getenv('RUNNER_ENVIRONMENT') != 'github-hosted':
@@ -28,6 +29,16 @@ def shell(*args, binary=False):
 
 def visible():
     return 'Android' in subprocess.check_output(['xwininfo', '-root', '-tree']).decode(errors='replace')
+
+
+def heartbeat(guard, done):
+    # adb/dumpsys and UI Automator can block longer than the guard's 2.2 s lease.
+    # Keep the simulated controller alive independently of those observations.
+    while not done.wait(.25):
+        try:
+            guard.stdin.write(b'.')
+        except BrokenPipeError:
+            return
 
 
 def click_home():
@@ -86,13 +97,16 @@ def exercise(remove_task, stop_button=False):
     assert ticket
     with subprocess.Popen([str(GUARD), adb, str(player)], stdin=subprocess.PIPE, bufsize=0) as guard:
         guard.stdin.write((ticket + '\n').encode())
-        def renew():
+        done = threading.Event()
+        writer = threading.Thread(target=heartbeat, args=(guard, done))
+        writer.start()
+
+        def wait_step():
             assert guard.poll() is None, 'Guard terminated, exit %s' % guard.returncode
-            guard.stdin.write(b'.')
             time.sleep(.2)
         try:
             for _ in range(65):
-                renew()
+                wait_step()
                 if visible():
                     break
             assert visible(), 'scrcpy has not created an X11 window'
@@ -103,11 +117,12 @@ def exercise(remove_task, stop_button=False):
 
             # There is no Home key or mouse input until the app backgrounds itself.
             for _ in range(25):
-                renew()
-                if 'launcher' in current_focus().lower():
+                wait_step()
+                focus = current_focus()
+                if 'launcher' in focus.lower():
                     break
-            print('Focus after automatic background:', current_focus(), flush=True)
-            if 'launcher' not in current_focus().lower():
+            print('Focus after automatic background:', focus, flush=True)
+            if 'launcher' not in focus.lower():
                 for line in shell('logcat', '-d', '-s', 'ActivityTaskManager:I').splitlines():
                     if 'HOME' in line or 'PadActivity' in line or 'moveTaskToBack' in line:
                         print(line, flush=True)
@@ -115,12 +130,12 @@ def exercise(remove_task, stop_button=False):
             assert visible(), 'Background transition closed mirroring'
             shell('am', 'start', '-n', pkg + '/.PadActivity')
             for _ in range(8):
-                renew()
+                wait_step()
             assert pkg in current_focus(), 'Reopened status did not stay in the foreground'
             if remove_task:
                 shell('am', 'broadcast', '-a', pkg + '.TEST_RECREATE', '-p', pkg)
                 for _ in range(12):
-                    renew()
+                    wait_step()
                 assert 'reattached' in shell('logcat', '-d', '-s', 'MirrorCheck:I')
                 assert pkg in current_focus() and visible(), 'Recreation disconnected mirroring'
                 print('PASS Activity recreation keeps the original session')
@@ -130,7 +145,7 @@ def exercise(remove_task, stop_button=False):
                 for _ in range(50):
                     if dump.poll() is not None:
                         break
-                    renew()
+                    wait_step()
                 if dump.poll() is None:
                     dump.kill()
                 assert dump.wait() == 0, 'Could not inspect the mirror status'
@@ -145,16 +160,12 @@ def exercise(remove_task, stop_button=False):
                 action = next(n for n in xml.iter('node') if n.get('text') == '停止镜像'
                               and n.get('clickable') == 'true')
                 x, y, u, v = map(int, re.findall(r'\d+', action.get('bounds')))
-                renew()
+                wait_step()
                 shell('input', 'tap', str((x+u)//2), str((y+v)//2))
                 # No further actions in the phone UI. Stopping should restore
                 # the original pad and a new ticket, without opening a window.
                 deadline = time.monotonic() + 4
                 while guard.poll() is None and time.monotonic() < deadline:
-                    try:
-                        guard.stdin.write(b'.')
-                    except BrokenPipeError:
-                        break
                     time.sleep(.1)
                 assert guard.wait(timeout=1) in (0, 25)
                 fresh = None
@@ -176,7 +187,7 @@ def exercise(remove_task, stop_button=False):
                 return
             click_home()
             for _ in range(14):
-                renew()
+                wait_step()
             focus = next((line for line in shell('dumpsys', 'activity', 'activities').splitlines()
                           if 'mCurrentFocus=' in line), '')
             print('Focus after desktop mouse input:', focus, flush=True)
@@ -191,10 +202,6 @@ def exercise(remove_task, stop_button=False):
             for _ in range(14):
                 if guard.poll() is not None:
                     break
-                try:
-                    guard.stdin.write(b'.')
-                except BrokenPipeError:
-                    break
                 time.sleep(.1)
             assert guard.wait(timeout=.6) == 25, 'Lost phone must stop the session'
             assert time.monotonic()-began < 2.2, 'App stop was not detected promptly'
@@ -202,6 +209,8 @@ def exercise(remove_task, stop_button=False):
             print('PASS Home keeps mirroring, %s closes scrcpy' %
                   ('remove task' if remove_task else 'force-stop'), flush=True)
         finally:
+            done.set()
+            writer.join()
             guard.stdin.close()
 
 

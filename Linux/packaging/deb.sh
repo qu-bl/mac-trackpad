@@ -7,7 +7,8 @@ case "$arch" in
     amd64|arm64) ;;
     *) echo "Expected amd64 or arm64" >&2; exit 1;;
 esac
-version=1.0.136-1
+read -r release build < ../VERSION
+version="$release.$build-1"
 stage=$(mktemp -d "$out/stage.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 chmod 755 "$stage"
@@ -44,4 +45,4 @@ Description: Minimal Trackpad receiver for the Linux desktop
  Control a Linux desktop with a phone or tablet over USB or a paired
  wireless connection. Includes a native Rive status panel.
 EOF
-dpkg-deb --root-owner-group -Zxz -z6 --build "$stage" "$out/minimal-trackpad_1.0.136-1_$arch.deb"
+dpkg-deb --root-owner-group -Zxz -z6 --build "$stage" "$out/minimal-trackpad_${version}_$arch.deb"

@@ -7,7 +7,15 @@ permissions:
   contents: read
 jobs:
   linux-desktop:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
@@ -34,17 +42,18 @@ jobs:
         run: |
           PAD_ISOLATED_X11=1 xvfb-run -a Linux/build/check
           mkdir "$RUNNER_TEMP/phone-mirror"
+          test "$(dpkg --print-architecture)" = "${{ matrix.arch }}"
           cp Linux/build/*.deb "$RUNNER_TEMP/phone-mirror"
           cd "$RUNNER_TEMP/phone-mirror"
           sha256sum *.deb > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: minimal-trackpad-mirror-linux-amd64
+          name: minimal-trackpad-mirror-linux-${{ matrix.arch }}
           path: ${{ runner.temp }}/phone-mirror
           retention-days: 7
   protocol:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
         with:
@@ -68,7 +77,7 @@ jobs:
       - name: Check APK packaging and local debug signature
         run: bash Mobile/android/build.sh
       - name: Mirror an isolated Android emulator and stop from the phone
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: |
           export HOME="$RUNNER_TEMP/mirror-user"
           mkdir -p "$HOME"
@@ -85,14 +94,15 @@ jobs:
           plutil -lint Apple/TouchPadTrial.xcodeproj/project.pbxproj
           xcrun clang++ -std=c++17 -Wall -Wextra -O2 Mirror/guard.cpp -o "$RUNNER_TEMP/mirror-guard"
           cd Apple/Sources
-          xcrun swiftc -typecheck -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macosx26.0" \
-            Wire.swift Wireless.swift USB.swift MacApp.swift RemoteKeyboard.swift ControllerUSBRegistry.swift \
+          xcrun swiftc -typecheck -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macosx26.6" \
+            Wire.swift Wireless.swift USB.swift MacApp.swift Mirror*.swift RemoteKeyboard.swift ControllerUSBRegistry.swift \
             NativeUSB.swift MobileFrames.swift MobilePairing.swift AndroidWiFiHost.swift InputArbiter.swift AndroidHostUSB.swift
       - name: Check Mac USB trust, Wi-Fi, Bluetooth and input handling
         run: |
           # Exercise the same SDK Python used by the bundled Wi-Fi receiver.
           export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
           zsh Apple/Tests/run-mobile.zsh
+          zsh Apple/Tests/mirror-drag.zsh
       - name: Build the unbundled-tools Mac app without distribution credentials
         if: always()
         run: |

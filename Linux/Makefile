@@ -42,4 +42,3 @@ deb: all
 	sh packaging/deb.sh $(APP) $(BUILD) $(ARCH)
 clean:
 	rm -rf $(BUILD)
-
