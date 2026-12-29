@@ -1,12 +1,14 @@
 # 极简触控板 · Android
 
-[下载安装包](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-136.apk) · [Mac 配套端](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg)
+[Android 144 · APK](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-144.apk) · [Mac 144 · 镜像版 ZIP](https://github.com/qu-bl/mac-trackpad/releases/download/v1.0-144/TouchMac-1.0-144.zip) · [Mac 136 · 已公证 DMG](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg)
 
 首次构建请在仓库根目录运行 `python3 Scripts/prepare.py`。Mac 端使用 [Apple](../../Apple/) 中 TouchMac 的 Debug 方案。
 
 支持 Android 8.0 及以上，建议保持 Android System WebView 为最新版本。包名为 io.bolin.trackpadusb，使用已有测试签名构建时可以原位更新同签名的调试版。
 
 ## 连接
+
+使用[安卓镜像](../../Mirror/README.md)请下载 144 版电脑端。手机内复制的 Mac 下载地址仍指向已公证的 136 版。Mac 144 已用 Developer ID 签名，尚未公证。
 
 1. 在 Mac 上启动同一版本源码构建的 TouchMac，首次使用请允许辅助功能。
 2. 用支持数据传输的 USB 线连接手机和 Mac。若 Android 提示连接 USB 配件，请允许访问。两端应用建立有线连接后自动信任。设备必须支持 Android Open Accessory。

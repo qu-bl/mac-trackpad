@@ -176,7 +176,7 @@ h1 span { white-space: nowrap }
 .links { display: flex }
 .platform, .mac-package { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0 }
 .links strong { font-size: 18px; font-weight: 600; letter-spacing: -.025em; white-space: nowrap; margin-bottom: 4px }
-.links a:not(.mac-package), .mac-package span, .mac-package small {
+.links a {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -184,12 +184,11 @@ h1 span { white-space: nowrap }
   font-size: 13px;
   white-space: nowrap;
 }
-.platform a { width: 100%; color: var(--blue) }
+.platform a, .mac-package a { width: 100%; color: var(--blue) }
 .platform a.store { font-weight: 500; font-size: 14px; color: #28282b }
 .store img { display: block; flex: none; margin-right: 6px }
 .platform svg { width: 13px; height: 13px; margin-left: 2px; stroke-width: 2 }
-.mac-package span { color: var(--blue); font-size: 14px; font-weight: 500; gap: 5px }
-.mac-package small { color: var(--muted) }
+.mac-package a:first-of-type { font-weight: 500 }
 .availability { grid-column: 1 / -1; color: var(--muted); font-size: 12px; text-align: center; margin: clamp(10px, 2.5vh, 28px) -4px 0 }
 .availability span { margin-inline: 4px }
 .beta-link {
@@ -249,7 +248,7 @@ footer p { width: 100% }
   .guide:hover, .platform a.store:hover { color: var(--blue) }
   .source:hover { background: #0077ed }
   .prev:hover svg, .next:hover svg, .close:hover { background: #e7e7eb }
-  .platform a:hover, .mac-package:hover span, .steps a:hover, footer a:hover { text-decoration: underline; text-underline-offset: 3px }
+  .platform a:hover, .mac-package a:hover, .steps a:hover, footer a:hover { text-decoration: underline; text-underline-offset: 3px }
   .gallery button:hover { background: #353537 }
 }
 @media (max-width: 900px) {
@@ -268,9 +267,8 @@ footer p { width: 100% }
   .platforms h2 { gap: 8px; margin: 0 0 10px; font-size: 12px }
   .links strong { font-size: 16px }
   .links strong span, .store span { display: none }
-  .links a:not(.mac-package), .mac-package span, .mac-package small { font-size: 12px }
+  .links a { font-size: 12px }
   .platform a.store { font-size: 13px }
-  .mac-package small { font-size: 11px }
   .availability { font-size: 11px; margin-inline: -8px }
   .availability span { margin-inline: 1px }
   .gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
@@ -292,7 +290,7 @@ footer p { width: 100% }
   .intro { margin-top: 1.7vh }
   .lines { margin-top: 7px; font-size: 16px }
   #download { margin-top: 2vh }
-  .links a:not(.mac-package), .mac-package span, .mac-package small { min-height: 27px }
+  .links a { min-height: 27px }
   .availability { margin-top: 7px }
   .links strong { font-size: 16px; margin-bottom: 2px }
   .platforms h2 { margin-bottom: 6px }

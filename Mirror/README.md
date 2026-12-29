@@ -1,6 +1,6 @@
 # 在电脑上控制 Android
 
-这是功能分支，官网现有安装包不包含镜像。电脑和安卓手机都需要使用这个分支。
+请从[构建 144 的发布页](https://github.com/qu-bl/mac-trackpad/releases/tag/v1.0-144)下载 Android 和对应的电脑端。Mac 的 136 版 DMG 不包含镜像。
 
 ## 使用
 
@@ -31,7 +31,7 @@
 
 ## 构建
 
-从本分支根目录运行。仅镜像功能需要 scrcpy 和 adb。可自行安装这两项，或运行下方可选脚本。脚本从 [scrcpy 官方发行页](https://github.com/Genymobile/scrcpy/releases/tag/v5.2) 下载并验证 5.2 版，支持 Apple 芯片、Intel Mac 与 x86_64 Linux。工具安装在当前用户的 `~/.local/share/minimal-trackpad/scrcpy-5.2`，不会更改系统 PATH。其他架构请使用系统软件源。
+从仓库根目录运行。仅镜像功能需要 scrcpy 和 adb。可自行安装这两项，或运行下方可选脚本。脚本从 [scrcpy 官方发行页](https://github.com/Genymobile/scrcpy/releases/tag/v5.2) 下载并验证 5.2 版，支持 Apple 芯片、Intel Mac 与 x86_64 Linux。工具安装在当前用户的 `~/.local/share/minimal-trackpad/scrcpy-5.2`，不会更改系统 PATH。其他架构请使用系统软件源。
 
 ```sh
 bash Mirror/install-tools.sh
