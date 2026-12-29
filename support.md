@@ -4,11 +4,19 @@
 
 适用版本为 Android 8.0 及以上或 iOS、iPadOS 17.0 及以上，Mac 配套端需要 macOS 26.6 或更新版本，支持 Apple 芯片和 Intel 处理器。
 
-如果旧版手机端复制的链接仍指向旧安装包，请从[官网](https://qu-bl.github.io/mac-trackpad/#download)下载最新版 DMG。
+## Android 镜像和文件拖出
+
+请将 Android 和电脑端都更新到 [144 版](https://github.com/qu-bl/mac-trackpad/releases/tag/v1.0-144)。手机内复制的 Mac 链接指向已公证的 136 版，仅支持触控板、键盘和听写。镜像请下载 [Mac 144 ZIP](https://github.com/qu-bl/mac-trackpad/releases/download/v1.0-144/TouchMac-1.0-144.zip)。此版已用原 Developer ID 签名，尚未公证，macOS 可能阻止首次打开。
+
+1. 退出旧版，解压 ZIP，将 TouchMac 拖入「应用程序」。安卓端打开极简触控板，使用数据线连接，仅对自己的电脑允许 USB 调试。
+2. 在电脑设备列表点「开启镜像」。Mac 上把鼠标移到画面顶端可展开控制栏。
+3. 从安卓系统「文件」的内部存储中长按项目，拖到 Mac 桌面或访达文件夹松手。菜单栏显示复制进度。松手前按 Esc 或拖回镜像即可取消。
+
+[镜像支持范围和调试授权](https://github.com/qu-bl/mac-trackpad/blob/main/Mirror/README.md) · [Linux 安装说明](https://github.com/qu-bl/mac-trackpad/blob/main/Linux/README.md)
 
 ## Android 和鸿蒙
 
-1. [下载安装 Android APK](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-136.apk)，鸿蒙用户请使用对应的原生客户端。Mac 上请退出旧版接收端，安装[多平台 Mac 配套端 1.0（136）](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg)，可[核对校验值](./downloads/SHA256SUMS.txt)。
+1. [下载安装 Android APK](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-144.apk)，鸿蒙用户请使用对应的原生客户端。Mac 上请退出旧版接收端，安装[多平台 Mac 配套端 1.0（136）](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg)，可[核对校验值](./downloads/SHA256SUMS.txt)。
 2. 打开 DMG 后将 TouchMac.app 拖入「应用程序」并启动。在「系统设置 → 隐私与安全性 → 辅助功能」允许该应用控制电脑。
 3. 打开移动端应用，用数据线接入支持 USB 配件模式的设备。若系统提示，允许配件连接。看到「已连接」即可继续。
 4. 拔线后可通过同一局域网自动重连。Mac 需要 /usr/bin/python3，若提示安装命令行工具，请完成安装后重启配套端。局域网不可用时，鸿蒙和 Android 12 及以上设备可通过蓝牙重连。请允许蓝牙或附近设备权限。
@@ -40,7 +48,7 @@ Android 和鸿蒙的触控板与键盘永久免费。轻点空白可关闭本次
 | 收起键盘 | 点右上角黑色键帽上的向上箭头 |
 | 停止控制 | 将移动端切到后台，或退出 Mac 配套端 |
 
-请先将手机端和 Mac 配套端都更新到构建 136，或启动 [Linux USB 文字接收端](https://github.com/qu-bl/mac-trackpad/blob/main/Linux/README.md)。在电脑上点入目标文本框，手机端收起键盘后再听写。首次允许麦克风和系统要求的语音识别权限后，请重新按住。仅支持本机中文离线识别，Android 需 12 或更新版本且具备端侧识别服务。单次最多 60 秒、336 个 UTF-8 字节，较长内容请分句输入。
+请先将手机端和 Mac 配套端都更新到构建 136 或更高版本，或启动 [Linux USB 文字接收端](https://github.com/qu-bl/mac-trackpad/blob/main/Linux/README.md)。在电脑上点入目标文本框，手机端收起键盘后再听写。首次允许麦克风和系统要求的语音识别权限后，请重新按住。仅支持本机中文离线识别，Android 需 12 或更新版本且具备端侧识别服务。单次最多 60 秒、336 个 UTF-8 字节，较长内容请分句输入。
 
 十指手势要求屏幕和系统同时向应用报告十个触点。系统多指快捷操作可能拦截手势。教学提供点按练习入口，练习时不会启动麦克风。
 
