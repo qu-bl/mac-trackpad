@@ -104,7 +104,9 @@ class Control:
         self.paused.clear()
 
     def tick(self):
-        if not self.key or time.monotonic() >= self.deadline:
+        if not self.key:
+            return
+        if time.monotonic() >= self.deadline:
             self.reset()
             return
         if self.process:
@@ -187,10 +189,11 @@ def main():
             return
         connected = True
         control.message = ''
+        selected = ports[port.current()]
         port.config(state='disabled')
         connect.config(state='disabled')
         refresh.config(state='disabled')
-        threading.Thread(target=consume, args=(ports[port.current()], events, control.paused),
+        threading.Thread(target=consume, args=(selected, events, control.paused),
                          daemon=True).start()
 
     def update():

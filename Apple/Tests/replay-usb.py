@@ -110,18 +110,36 @@ extension MacModel {
             for file in ["paired-token","key.pem","certificate.pem"] {
                 try Data([1,2,3]).write(to:folder.appendingPathComponent(file))
             }
+            let ticket = Data([8,0xac,0x68,0x24,0xc5,0xbc,0x9a,0x78,0x45])
+            precondition(MobileFrames.valid(ticket))
             receive(heartbeat,slot:slot,source:slot.radio)
-            precondition(!slot.trusted)
+            receive(ticket,slot:slot,source:slot.cable)
+            precondition(!slot.trusted && mirrorReadyID==nil)
             receive(heartbeat,slot:slot,source:slot.cable)
+            precondition(mirrorReadyID==nil)
+            receive(ticket,slot:slot,source:slot.cable)
+            if platform == .android {
+                precondition(mirrorReadyID==slot.record.id && mirrorKey=="123456789abc")
+                precondition(mirroringID==nil && mirrorWorker==nil)
+                mirrorDeadline=0
+                mirrorTick()
+                precondition(mirrorReadyID==nil && mirrorKey==nil)
+                receive(ticket,slot:slot,source:slot.cable)
+            } else {precondition(mirrorReadyID==nil)}
             drop(slot,slot.cable)
+            precondition(mirrorReadyID==nil && mirrorKey==nil)
             receive(heartbeat,slot:slot,source:slot.radio)
             precondition(mobileRoutes[platform]==slot.radio)
+            receive(ticket,slot:slot,source:slot.radio)
+            precondition(mirroringID==nil && mirrorWorker==nil)
             forgetController(slot.record)
+            precondition(mirrorReadyID==nil && mirrorKey==nil)
             receive(heartbeat,slot:slot,source:slot.radio)
             precondition(mobileRoutes[platform]==nil && remembered==[c.record] && store.cleanup.isEmpty)
             precondition(!FileManager.default.fileExists(atPath:folder.path))
         }
         print("PASS: Mac automatic USB trust, revoke, stale callbacks, new key, isolated cleanup, locked keychain retry, Android/Harmony credential file deletion")
+        print("PASS: Android mirror eligibility, expiry, route loss, removal, no auto-start or cross-platform acceptance")
     }
 }
 @main enum Test {

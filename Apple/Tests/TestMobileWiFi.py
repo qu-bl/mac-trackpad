@@ -33,7 +33,12 @@ def check_session(server,client,pin,auth,key,prefix=None,payload=b'',expected=No
             tls.sendall(payload[:3])
             tls.sendall(payload[3:])
         else:
-            assert tls.recv(2)==b''
+            # Python 3.15 / OpenSSL may write a close alert while reading
+            # the already closed, deliberately rejected socket pair.
+            try:
+                assert tls.recv(2)==b''
+            except (BrokenPipeError, ConnectionResetError):
+                pass
     th.join(4)
     assert not th.is_alive() and not failures,failures
     assert events==(expected or []),(len(events),len(expected or []))
@@ -68,6 +73,8 @@ with tempfile.TemporaryDirectory() as d:
     run(token,b'OK',frame(8),[frame(8),wifi.OFFLINE])
     run(os.urandom(32))
     messages=[frame(i) for i in range(1,21) if i!=9]+[frame(22,1,0),frame(21,49,2),frame(24,55),frame(24,13),frame(25,13),frame(25,55),frame(22),bytes([23,1,2])+bytes(6)]
+    messages.append(struct.pack('<BII',8,0xc5000000 | (0x123456789abc >> 23),
+                                0x45000000 | (0x123456789abc & 0x7fffff)))
     messages.extend(bytes.fromhex(data) for data in [
         '1a80e4bda0e5a5bdef','1a01bc8c4d616320e5','1a02928c204c696e75','1a0378efbc81f09f8c','1a4490000000000000'])
     run(token,b'OK',b''.join(messages),messages+[wifi.OFFLINE])

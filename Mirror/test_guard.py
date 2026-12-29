@@ -122,6 +122,7 @@ if os.environ.get('CLOSE') != '1':
         self.assertIn('--serial=right', args)
         self.assertIn('--no-clipboard-autosync', args)
         self.assertIn('--no-power-on', args)
+        self.assertIn('--no-audio', args)
         self.pid = args[0]
 
     def ended(self, status):

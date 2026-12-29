@@ -215,7 +215,7 @@ struct Session {
         check();
         Child window;
         if (!window.launch(player,{"--serial="+id,"--window-title=极简触控板 · Android 镜像",
-                                    "--no-clipboard-autosync", "--no-power-on"})) return Player;
+                                    "--no-clipboard-autosync", "--no-power-on", "--no-audio"})) return Player;
         puts("live");
         fflush(stdout);
         while (true) {

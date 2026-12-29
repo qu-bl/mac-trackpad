@@ -33,6 +33,30 @@ export DISPLAY=:92 SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11
 Xvfb :92 -screen 0 1280x1024x24 > "$work/x.log" 2>&1 &
 screen=$!
 bash Mirror/install-tools.sh
+# Instantiate the actual panel in the empty virtual display. No device is selected.
+cd Linux
+/usr/bin/python3 -B - <<'PY'
+import tkinter as tk
+import mirror
+loop = tk.Tk.mainloop
+def check(root):
+    root.update_idletasks()
+    widgets = []
+    def walk(parent):
+        for child in parent.winfo_children():
+            if child.winfo_class() == "TButton":
+                widgets.append(child)
+            walk(child)
+    walk(root)
+    names = {b.cget("text"): b for b in widgets}
+    assert names["开启镜像"].instate(["disabled"]) and "连接" in names
+    root.after(50, root.destroy)
+    loop(root)
+tk.Tk.mainloop = check
+mirror.main()
+print("PASS Linux desktop panel starts with mirroring disabled")
+PY
+cd "$root"
 # The production tree and APK stay untouched. Only the copy gets a synthetic USB peer.
 mkdir "$work/fixture"
 cp -R Mobile "$work/fixture/"
