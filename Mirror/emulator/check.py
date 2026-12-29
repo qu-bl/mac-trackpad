@@ -1,5 +1,6 @@
 """Exercise the actual service, socket, guard and scrcpy on one CI Android emulator."""
 import os
+import ctypes as C
 from pathlib import Path
 import re
 from xml.etree import ElementTree
@@ -29,14 +30,34 @@ def visible():
     return 'Android' in subprocess.check_output(['xwininfo', '-root', '-tree']).decode(errors='replace')
 
 
+def click_home():
+    # A real desktop mouse event in the scrcpy window, not an adb input command.
+    tree = subprocess.check_output(['xwininfo', '-root', '-tree']).decode(errors='replace')
+    win = next(line for line in tree.splitlines() if 'Android' in line)
+    wid = int(win.split()[0], 16)
+    lib = C.CDLL('libX11.so.6')
+    test = C.CDLL('libXtst.so.6')
+    lib.XOpenDisplay.restype = C.c_void_p
+    d = C.c_void_p(lib.XOpenDisplay(None))
+    assert d.value
+    lib.XSetInputFocus(d, C.c_ulong(wid), 2, 0)
+    lib.XWarpPointer(d, 0, C.c_ulong(wid), 0, 0, 0, 0, 60, 90)
+    lib.XSync(d, 0)
+    for pressed in (1, 0):
+        test.XTestFakeButtonEvent(d, 2, pressed, 0)
+        lib.XSync(d, 0)
+    lib.XCloseDisplay(d)
+
+
 def exercise(remove_task):
     shell('am', 'start', '-W', '-n', pkg + '/.PadActivity')
     # First launch can show Android's immersive-mode tutorial. Confirm only that
     # tutorial, exactly as a user would. Never click a permission prompt.
     time.sleep(2.5)
     for _ in range(8):
-        focus = next((line for line in shell('dumpsys', 'window', 'windows').splitlines()
+        focus = next((line for line in shell('dumpsys', 'activity', 'activities').splitlines()
                       if 'mCurrentFocus=' in line), '')
+        print('Android focus', focus, flush=True)
         if 'ImmersiveModeConfirmation' in focus:
             shell('uiautomator', 'dump', '/sdcard/window.xml')
             xml = ElementTree.fromstring(shell('cat', '/sdcard/window.xml'))
@@ -76,9 +97,15 @@ def exercise(remove_task):
                     break
             assert visible(), 'scrcpy has not created an X11 window'
             assert 'isForeground=true' in shell('dumpsys', 'activity', 'services', pkg)
-            shell('input', 'keyevent', 'KEYCODE_HOME')
-            for _ in range(12):
+            for _ in range(5):
                 renew()
+            click_home()
+            for _ in range(14):
+                renew()
+            focus = next((line for line in shell('dumpsys', 'activity', 'activities').splitlines()
+                          if 'mCurrentFocus=' in line), '')
+            print('Focus after desktop mouse input:', focus, flush=True)
+            assert 'launcher' in focus.lower(), 'Mouse input did not reach Android'
             assert visible(), 'Home interrupted mirroring'
             if remove_task:
                 # finishAndRemoveTask is invoked through the test-only package receiver.

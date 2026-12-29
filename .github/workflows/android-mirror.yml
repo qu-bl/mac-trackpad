@@ -50,7 +50,10 @@ jobs:
           xcrun swiftc -typecheck -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macosx26.0" \
             Wire.swift Wireless.swift USB.swift MacApp.swift RemoteKeyboard.swift ControllerUSBRegistry.swift \
             NativeUSB.swift MobileFrames.swift MobilePairing.swift AndroidWiFiHost.swift InputArbiter.swift AndroidHostUSB.swift
+      - name: Check Mac USB trust, Wi-Fi, Bluetooth and input handling
+        run: zsh Apple/Tests/run-mobile.zsh
       - name: Build the unbundled-tools Mac app without distribution credentials
+        if: always()
         run: |
           python3 Scripts/prepare.py
           xcodebuild -quiet -project Apple/TouchPadTrial.xcodeproj -scheme TouchMac -configuration Debug \

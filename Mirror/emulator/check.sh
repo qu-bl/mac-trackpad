@@ -8,9 +8,9 @@ work=$(mktemp -d)
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 export ANDROID_AVD_HOME="$work/avd"
 mkdir -p "$ANDROID_AVD_HOME" "$HOME/.android"
-if ! command -v xwininfo >/dev/null || ! command -v Xvfb >/dev/null; then
+if ! command -v xwininfo >/dev/null || ! command -v Xvfb >/dev/null || ! python3 -c "import ctypes; ctypes.CDLL('libXtst.so.6')"; then
   sudo apt-get update -qq
-  sudo apt-get install -y xvfb x11-utils
+  sudo apt-get install -y xvfb x11-utils libxtst6
 fi
 trap 'if [[ -n "${emu:-}" ]]; then kill "$emu" 2>/dev/null || true; fi; if [[ -n "${screen:-}" ]]; then kill "$screen" 2>/dev/null || true; fi; rm -rf "$work"' EXIT
 image='system-images;android-35;google_apis;x86_64'
@@ -29,7 +29,7 @@ adb start-server
 emulator -avd pad_mirror -port 5554 -no-snapshot -no-audio -no-window -gpu swiftshader \
   -no-boot-anim -cores 2 -memory 3072 -accel on > "$work/emulator.log" 2>&1 &
 emu=$!
-export DISPLAY=:92 SDL_AUDIODRIVER=dummy
+export DISPLAY=:92 SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11
 Xvfb :92 -screen 0 1280x1024x24 > "$work/x.log" 2>&1 &
 screen=$!
 bash Mirror/install-tools.sh
@@ -66,6 +66,9 @@ done
 [[ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] || { tail -30 "$work/emulator.log"; exit 1; }
 adb -s emulator-5554 shell input keyevent KEYCODE_WAKEUP
 adb -s emulator-5554 shell wm dismiss-keyguard
+# A fresh disposable AVD has no previously completed full-screen tutorial.
+# Seed just that tutorial state, without changing any app or debug permissions.
+adb -s emulator-5554 shell settings put secure immersive_mode_confirmations confirmed
 adb -s emulator-5554 install "$work"/test/*.apk
 python3 -B "$root/Mirror/emulator/check.py" || {
   adb -s emulator-5554 logcat -d -b crash | tail -40
