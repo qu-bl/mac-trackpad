@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Minimal Trackpad
+Name[zh_CN]=极简触控板
+Comment=Use a phone or tablet as a touchpad and keyboard
+Comment[zh_CN]=将手机或平板用作 Linux 的触控板和键盘
+Type=Application
+Exec=minimal-trackpad
+Icon=minimal-trackpad
+Terminal=false
+StartupWMClass=MinimalTrackpad
+Categories=Utility;Accessibility;
+Keywords=USB;Bluetooth;Touchpad;Keyboard;

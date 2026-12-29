@@ -1,0 +1,7 @@
+# Grant access to the active local desktop session only. No group or world writes.
+SUBSYSTEM!="usb", GOTO="minimal_trackpad_end"
+ENV{DEVTYPE}!="usb_device", GOTO="minimal_trackpad_end"
+ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d00|2d01", TAG+="uaccess", GOTO="minimal_trackpad_end"
+# ADB, MTP/PTP and phone transfer interfaces from the mobile vendor list.
+ATTR{idVendor}=="18d1|19d2|12d1|2717|04e8|22b8|2a70|2d95|0e8d|0bb4|2a45|0fce|17ef", ENV{ID_USB_INTERFACES}=="*:ff4201:*|*:060101:*|*:ff5001:*|*:ffff00:*", TAG+="uaccess"
+LABEL="minimal_trackpad_end"

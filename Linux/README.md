@@ -1,31 +1,65 @@
-# 极简触控板 · Linux USB 文字接收端
+# 极简触控板 · Linux 被控端
 
-请使用构建 136 的 Android、鸿蒙或 Apple 主控端。当前 Linux 版本接收中文听写和键盘上的可打印字符，支持 Shift。暂不支持指针、滚动、系统快捷键、回车、退格或无线连接。安装包 135 不含此功能。
+Debian 13 图形桌面，提供 amd64 和 arm64 安装包。搭配构建 136 的 Android、鸿蒙、iPhone 或 iPad 主控端使用。C++17 原生程序内置 Rive 运行库和界面资源。安装后不用运行脚本，也不用安装 Rive 编辑器、Qt、浏览器或语音模型。
 
-## 启动
+## 安装和连接
 
-在 Linux 图形桌面中打开终端，进入仓库根目录。需要 Python 3、PyGObject 和 AT-SPI 2。Debian 或 Ubuntu 对应的软件包为 `python3-gi`、`gir1.2-atspi-2.0`。请以当前桌面用户运行接收程序，保持终端打开。
-
-**iPhone 或 iPad** 需要系统运行 `usbmuxd`。仅连接一台已信任的 Apple 设备，解锁并打开极简触控板，再运行以下命令。
+在下载目录中运行以下命令，或用图形软件安装器打开对应架构的 deb 文件。
 
 ```sh
-/usr/bin/python3 Linux/receiver.py --apple
+sudo apt install "./minimal-trackpad_1.0.136-1_$(dpkg --print-architecture).deb"
 ```
 
-**Android 或鸿蒙** 需要手机支持 USB 配件模式。先用以下命令找到手机所在的物理端口。可在插线前后对照列表，不要选择其他设备。
+1. 从应用菜单打开「极简触控板」。请以当前桌面用户运行。Wayland 会话需先点「授权控制」并在系统窗口里同意键盘和指针访问。
+2. 打开手机端并解锁，使用数据线连接。Android 和鸿蒙需要 USB 配件模式，按提示允许访问。若 USB 权限不足，重新插线并选择文件传输模式。Apple 设备需要在手机上信任电脑。
+3. 默认临时连接，不替换原有 Mac 配对。构建 136 手机端的 Linux 提示仍写着「支持文字输入」，首次引导可能跳到键盘练习，日常触控板仍会发送指针和手势。
+4. 需要无线时先开启「无线配对」并确认，再插线。确认建立连接后拔线。此时现有手机端可能把 Linux 显示为 Mac。鸿蒙只保存一组无线凭据，会替换旧配对。重新插线到原电脑即可重新配对。
+5. 关闭「允许控制」可暂停输入，重启后仍保持暂停。「设备管理」支持重新扫描、查看当前通道对应的设备和移除配对。设备显示的是本机标识摘要。移除后请先拔线，等待列表刷新再插线。关闭窗口会最小化，支持 StatusNotifierItem 的桌面也可用托盘图标打开。点「退出」停止接收。
+
+### 按需安装的系统服务
+
+| 用途 | 桌面能力或 Debian 包 |
+| --- | --- |
+| X11 | XTest，安装包自动声明所需动态库 |
+| Wayland | XWayland 显示面板，xdg-desktop-portal 和支持 RemoteDesktop 键鼠授权的桌面后端负责控制 |
+| 手机本地听写 | at-spi2-core，目标应用需提供可编辑文本接口 |
+| iPhone 或 iPad 有线 | usbmuxd、libusbmuxd-2.0-7 |
+| Android 或鸿蒙有线 | Linux usbfs、udev，安装包包含当前桌面用户的 USB 访问规则 |
+| Android 或鸿蒙局域网 | avahi-daemon，同一局域网，允许 mDNS 发现和应用的 TCP 入站连接 |
+| 蓝牙 | bluez 和支持低功耗外围模式及广播的适配器。Android 需 12 或更新版本 |
+
+只安装所需功能对应的服务。例如给 iPhone 使用 USB 连接时运行 `sudo apt install usbmuxd libusbmuxd-2.0-7`。iOS 和 iPadOS 现有 Wi-Fi 通道依赖 Apple MultipeerConnectivity，Linux 版提供 USB 和蓝牙。某些蓝牙适配器同时只支持一个广播。
+
+## 用电脑控制 Android
+
+测试版电脑和手机均需包含镜像功能。按[镜像说明](../Mirror/README.md)安装 scrcpy 与 adb。在安卓上允许自己电脑的 USB 调试后，将极简触控板留在前台，打开电脑的「设备管理」，点击该手机旁的「开启镜像」。不会随插线或重连自动启动。无线镜像还需在系统中单独配对无线调试。
+
+镜像时，手机可以切回桌面。关闭镜像窗口、暂停控制、移除设备、在手机最近任务中划掉极简触控板都将结束本次镜像。退出镜像不会撤销开发者选项中的系统调试授权。
+
+## 操作
+
+- 支持移动、左右键、连续点击、拖动、横纵滚动、触点显示、按键高亮及组合键。十指按住呼出手机键盘。Command 对应 Super，Option 对应 Alt，Control 对应 Ctrl。断线、暂停、切换通道时释放远程按键和拖动。
+- 五指按住说话，松手后手机只发送最终文字。先收起手机键盘并点入电脑上的普通文本框。单次上限 336 个 UTF-8 字节。跳过密码框、已有选区、未聚焦或不支持 AT-SPI 的输入框，不改剪贴板。
+- 桌面手势按 GNOME 常用快捷键映射。通知中心用 Super+V，应用列表用 Super+A，概览用 Super，显示桌面用 Super+D，工作区用 Super+PageUp／PageDown。同应用窗口用 Alt+`，查询映射到应用内查找。浏览器前进和后退用 Alt+方向键。缩放和智能缩放使用当前应用的缩放快捷键。旋转限能识别到的 X11 [Eye of GNOME](https://github.com/GNOME/eog/blob/master/src/eog-application.c) 和 [Evince](https://github.com/GNOME/evince/blob/master/shell/ev-application.c) 窗口。各桌面和应用可自行改键，效果会随配置变化。
+
+## 数据与卸载
+
+USB 临时模式不发放无线凭据。无线配对成功后，凭据和设备标识摘要存放在 `$XDG_DATA_HOME/minimal-trackpad`，默认位于 `~/.local/share/minimal-trackpad`。目录权限 0700，凭据文件权限 0600。应用不保存按键、触点、音频或听写记录。关闭无线会停止监听并保留已有配对。移除设备会删除该设备在本机的凭据，手机记录可在手机端清除。
+
+运行 `sudo apt remove minimal-trackpad` 卸载。卸载不会清理用户目录，删除全部凭据前可在应用中逐台移除设备。
+
+## 从源码构建
+
+源码压缩包中 Linux 和 rive-runtime 是同级目录，内含参与编译的 Rive 源码。在 Git 仓库中构建时，先将 [rive-runtime 对应版本](https://github.com/rive-app/rive-runtime/tree/02989e8f70ffebff16977de5ce281327debbb45b) 放到仓库根目录，或为 make 指定 RIVE 的绝对路径。
 
 ```sh
-/usr/bin/python3 Linux/receiver.py --list
-/usr/bin/python3 Linux/receiver.py --mobile 3-1
+sudo apt install build-essential clang pkg-config libglib2.0-dev libatspi2.0-dev libcairo2-dev libx11-dev libxtst-dev libssl-dev libusbmuxd-dev python3-fonttools fonts-noto-cjk
+/usr/bin/python3 -B Linux/art/panel.py /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+make -C Linux -j4 CXX=clang++ all test deb
 ```
 
-将示例中的 `3-1` 换成列表中手机所在行的第一列。当前用户需要对手机和切到配件模式后的 USB 设备有读写权限。遇到权限不足时，请让系统管理员只为该设备配置访问权限。按手机提示允许使用 USB 配件。断开后可重新运行连接命令。Linux 会话不替换手机保存的 Mac 配对。
+产物在 Linux/build。Rive 用于渲染图形、文字轮廓和动画，Cairo 负责软件光栅化，Xlib 负责窗口，GIO 接入桌面服务。程序直接编入 art/TouchPad.riv。从源码首次构建或更新界面时需要 Python、fontTools 和 Noto Sans CJK SC 字体，运行 `python3 art/panel.py /path/to/font.otf`。Rive 和字体许可分别见 art/Rive-LICENSE 与 art/OFL.txt。
 
-## 输入
+`make test` 在临时目录和回环网络中检查协议、USB 分包、无线认证、输入仲裁、撤销配对和 Rive 页面。仅在隔离的虚拟 X11 桌面上运行 `PAD_ISOLATED_X11=1 xvfb-run -a build/check` 测试系统输入。设定 PAD_PREVIEW 为已有目录可输出测试状态的界面预览。
 
-1. 在手机上确认 USB 已连接。首次连接 Linux 时，引导直接进入键盘练习，练习中不录音。在电脑上将光标放入支持 AT-SPI 可编辑文本接口的普通文本框，取消文字选区。密码框和不提供该接口的应用无法输入。
-2. 在触控板上五指按住约半秒。首次授权后请重新按住。看到「正在听写」再说话，松手输入。增加到六指或更多会取消这次听写。只传最终文字，语音在手机上离线识别。
-3. 十指同时按住约半秒，呼出键盘。需要系统向应用报告十个触点。
-4. 按 Ctrl+C 退出接收程序。手机拔线后可能重连之前配对的 Mac，输入前请查看连接状态。
-
-运行 `python3 -B Linux/test_receiver.py` 可检查协议、模拟 USB 连接与文本插入。真实设备和桌面兼容性需在对应系统上验证。
+桌面接口参考 [RemoteDesktop](https://github.com/flatpak/xdg-desktop-portal/blob/main/data/org.freedesktop.portal.RemoteDesktop.xml)、[StatusNotifierItem](https://specifications.freedesktop.org/status-notifier-item/latest-single/)、[BlueZ GATT](https://bluez.readthedocs.io/en/latest/gatt-api/) 和 [BlueZ 广播](https://bluez.readthedocs.io/en/latest/advertising-api/)。
