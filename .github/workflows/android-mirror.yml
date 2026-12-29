@@ -7,9 +7,9 @@ permissions:
 jobs:
   protocol:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Linux helper and simulated Android connections
@@ -23,11 +23,23 @@ jobs:
         run: |
           test -r "$ANDROID_HOME/platforms/android-36/android.jar"
           bash Mobile/android/tests.sh
+      - name: Build debug APK with public resources
+        run: |
+          python3 Scripts/prepare.py
+          echo "PAD_BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -name '3[6-9].*' -type d | sort -V | tail -1)" >> "$GITHUB_ENV"
+      - name: Check APK packaging and local debug signature
+        run: bash Mobile/android/build.sh
+      - name: Mirror an isolated Android emulator and stop from the phone
+        timeout-minutes: 8
+        run: |
+          export HOME="$RUNNER_TEMP/mirror-user"
+          mkdir -p "$HOME"
+          bash Mirror/emulator/check.sh
   mac:
     runs-on: macos-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Compile guard and check the macOS receiver
@@ -38,3 +50,10 @@ jobs:
           xcrun swiftc -typecheck -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macosx26.0" \
             Wire.swift Wireless.swift USB.swift MacApp.swift RemoteKeyboard.swift ControllerUSBRegistry.swift \
             NativeUSB.swift MobileFrames.swift MobilePairing.swift AndroidWiFiHost.swift InputArbiter.swift AndroidHostUSB.swift
+      - name: Build the unbundled-tools Mac app without distribution credentials
+        run: |
+          python3 Scripts/prepare.py
+          xcodebuild -quiet -project Apple/TouchPadTrial.xcodeproj -scheme TouchMac -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/Mac" -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES build
+          test -x "$RUNNER_TEMP/Mac/Build/Products/Debug/TouchMac.app/Contents/MacOS/mirror-guard"
