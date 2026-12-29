@@ -29,65 +29,7 @@ jobs:
           sudo apt-get install -y -qq clang pkg-config libglib2.0-dev libatspi2.0-dev libcairo2-dev libx11-dev libxtst-dev libssl-dev libusbmuxd-dev python3-fonttools fonts-noto-cjk xvfb xauth
           /usr/bin/python3 -B Linux/art/panel.py /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
           make -s -C Linux -j4 CXX=clang++ CXXFLAGS=-O1 all build/check deb
-          dpkg-deb -c Linux/build/*.deb | grep 'minimal-trackpad/mirror-guard    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Linux helper and simulated Android connections
-        run: |
-          bash -n Mirror/install-tools.sh
-          bash Mirror/build-linux.sh
-          python3 -B Mirror/test_guard.py -v
-          python3 -B Linux/test_receiver.py
-          /usr/bin/python3 -B -c "import tkinter" || (sudo apt-get update -qq && sudo apt-get install -y python3-tk)
-      - name: Android compile and protocol tests
-        if: always()
-        run: |
-          test -r "$ANDROID_HOME/platforms/android-36/android.jar"
-          bash Mobile/android/tests.sh
-      - name: Build debug APK with public resources
-        run: |
-          python3 Scripts/prepare.py
-          echo "PAD_BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -name '3[6-9].*' -type d | sort -V | tail -1)" >> "$GITHUB_ENV"
-      - name: Check APK packaging and local debug signature
-        run: bash Mobile/android/build.sh
-      - name: Mirror an isolated Android emulator and stop from the phone
-        timeout-minutes: 8
-        run: |
-          export HOME="$RUNNER_TEMP/mirror-user"
-          mkdir -p "$HOME"
-          bash Mirror/emulator/check.sh
-  mac:
-    runs-on: macos-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Compile guard and check the macOS receiver
-        run: |
-          plutil -lint Apple/TouchPadTrial.xcodeproj/project.pbxproj
-          xcrun clang++ -std=c++17 -Wall -Wextra -O2 Mirror/guard.cpp -o "$RUNNER_TEMP/mirror-guard"
-          cd Apple/Sources
-          xcrun swiftc -typecheck -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macosx26.0" \
-            Wire.swift Wireless.swift USB.swift MacApp.swift RemoteKeyboard.swift ControllerUSBRegistry.swift \
-            NativeUSB.swift MobileFrames.swift MobilePairing.swift AndroidWiFiHost.swift InputArbiter.swift AndroidHostUSB.swift
-      - name: Check Mac USB trust, Wi-Fi, Bluetooth and input handling
-        run: |
-          # Exercise the same SDK Python used by the bundled Wi-Fi receiver.
-          export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
-          zsh Apple/Tests/run-mobile.zsh
-      - name: Build the unbundled-tools Mac app without distribution credentials
-        if: always()
-        run: |
-          python3 Scripts/prepare.py
-          xcodebuild -quiet -project Apple/TouchPadTrial.xcodeproj -scheme TouchMac -configuration Debug \
-            -derivedDataPath "$RUNNER_TEMP/Mac" -destination 'platform=macOS' \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES build
-          test -x "$RUNNER_TEMP/Mac/Build/Products/Debug/TouchMac.app/Contents/MacOS/mirror-guard"
-
+          dpkg-deb -c Linux/build/*.deb | grep 'minimal-trackpad/mirror-guard$'
       - name: Check native device list, input routing and session teardown
         run: |
           PAD_ISOLATED_X11=1 xvfb-run -a Linux/build/check
