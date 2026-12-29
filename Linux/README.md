@@ -1,13 +1,13 @@
 # 极简触控板 · Linux 被控端
 
-Debian 13 图形桌面，提供 amd64 和 arm64 安装包。搭配构建 136 的 Android、鸿蒙、iPhone 或 iPad 主控端使用。C++17 原生程序内置 Rive 运行库和界面资源。安装后不用运行脚本，也不用安装 Rive 编辑器、Qt、浏览器或语音模型。
+Debian 13 图形桌面，提供 amd64 和 arm64 安装包。搭配构建 136 或更新的 Android、鸿蒙、iPhone 或 iPad 主控端使用。C++17 原生程序内置 Rive 运行库和界面资源。安装后不用运行脚本，也不用安装 Rive 编辑器、Qt、浏览器或语音模型。
 
 ## 安装和连接
 
-在下载目录中运行以下命令，或用图形软件安装器打开对应架构的 deb 文件。
+从[构建 144 的发布页](https://github.com/qu-bl/mac-trackpad/releases/tag/v1.0-144)选择 amd64 或 arm64。下载后，在下载目录中运行以下命令，或用图形软件安装器打开对应架构的 deb 文件。
 
 ```sh
-sudo apt install "./minimal-trackpad_1.0.136-1_$(dpkg --print-architecture).deb"
+sudo apt install "./minimal-trackpad_1.0.144-1_$(dpkg --print-architecture).deb"
 ```
 
 1. 从应用菜单打开「极简触控板」。请以当前桌面用户运行。Wayland 会话需先点「授权控制」并在系统窗口里同意键盘和指针访问。
@@ -32,7 +32,7 @@ sudo apt install "./minimal-trackpad_1.0.136-1_$(dpkg --print-architecture).deb"
 
 ## 用电脑控制 Android
 
-测试版电脑和手机均需包含镜像功能。按[镜像说明](../Mirror/README.md)安装 scrcpy 与 adb。在安卓上允许自己电脑的 USB 调试后，将极简触控板留在前台，打开电脑的「设备管理」，点击该手机旁的「开启镜像」。不会随插线或重连自动启动。无线镜像还需在系统中单独配对无线调试。
+请将电脑和 Android 客户端都更新至构建 144。按[镜像说明](../Mirror/README.md)安装 scrcpy 与 adb。在安卓上允许自己电脑的 USB 调试后，将极简触控板留在前台，打开电脑的「设备管理」，点击该手机旁的「开启镜像」。不会随插线或重连自动启动。无线镜像还需在系统中单独配对无线调试。
 
 镜像时，手机可以切回桌面。关闭镜像窗口、暂停控制、移除设备、在手机最近任务中划掉极简触控板都将结束本次镜像。退出镜像不会撤销开发者选项中的系统调试授权。
 
@@ -50,7 +50,7 @@ USB 临时模式不发放无线凭据。无线配对成功后，凭据和设备�
 
 ## 从源码构建
 
-源码压缩包中 Linux 和 rive-runtime 是同级目录，内含参与编译的 Rive 源码。在 Git 仓库中构建时，先将 [rive-runtime 对应版本](https://github.com/rive-app/rive-runtime/tree/02989e8f70ffebff16977de5ce281327debbb45b) 放到仓库根目录，或为 make 指定 RIVE 的绝对路径。
+使用 Git 仓库或 GitHub 自动生成的源码包构建时，先将 [rive-runtime 对应版本](https://github.com/rive-app/rive-runtime/tree/02989e8f70ffebff16977de5ce281327debbb45b) 放到仓库根目录，或为 make 指定 RIVE 的绝对路径。
 
 ```sh
 sudo apt install build-essential clang pkg-config libglib2.0-dev libatspi2.0-dev libcairo2-dev libx11-dev libxtst-dev libssl-dev libusbmuxd-dev python3-fonttools fonts-noto-cjk

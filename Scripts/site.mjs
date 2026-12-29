@@ -74,11 +74,20 @@ assert.equal(createHash('sha256').update(readFileSync('docs/' + reviewImage)).di
   '451925d3cde45b908640133cc15fb38d4514e807561f85f31e19fbad60d483ce',
   'Keep the original review download working until the review is complete');
 const packages = read('docs/downloads/SHA256SUMS.txt').trim().split('\n');
-assert.equal(packages.length,2);
+assert.equal(packages.length,3);
 assert.ok(packages.some(line=>line.endsWith('.dmg')) && packages.some(line=>line.endsWith('.apk')));
-assert.ok(!site.includes('.zip'), 'Only link to the Mac disk image');
+const mirrorZip = 'TouchMac-1.0-144.zip';
+const mirrorURL = 'https://github.com/qu-bl/mac-trackpad/releases/download/v1.0-144/'+mirrorZip;
+assert.ok(packages.some(line=>line.endsWith('  '+mirrorZip)));
+assert.ok(site.includes('href="'+mirrorURL+'"'));
+for (const page of ['docs/support.md','README.md','Mobile/android/README.md']) assert.ok(read(page).includes(mirrorURL));
 for (const entry of packages) {
   const [hash,name] = entry.split(/\s+/);
+  // The release job verifies this external ZIP against this manifest before publishing.
+  if (name===mirrorZip) {
+    assert.match(hash,/^[a-f0-9]{64}$/);
+    continue;
+  }
   const mac = name.endsWith('.dmg');
   const file = 'downloads/' + name;
   const link = mac ? file : 'https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/' + file;

@@ -6,9 +6,9 @@
 
 **[GPLv3 开源](LICENSE) · 可自行构建 · [美术素材保留全部权利](ARTWORK.md)**
 
-用 iPhone、iPad、Android 或鸿蒙设备控制 Mac。五指按住说话、十指按住呼出键盘。Linux 可通过 [USB 接收文字](Linux/README.md)。
+用 iPhone、iPad、Android 或鸿蒙设备控制 Mac。五指按住说话、十指按住呼出键盘。在 Mac 或 [Linux](Linux/README.md) 上打开安卓镜像，直接用鼠标和键盘操作手机。
 
-> 使用听写时，请将移动端和 Mac 配套端都更新到构建 136，或在 Linux 上运行文字接收脚本。各商店更新进度可能不同。构建 135 仍用五指打开键盘。详见[手势和权限说明](docs/support.md#常用操作)。
+> **构建 144**　Mac 可以从安卓系统「文件」拖出文件和文件夹。在桌面或访达松手后才开始复制，进度显示在菜单栏。[开启镜像与拖出文件](Mirror/README.md) · [手势和权限](docs/support.md#常用操作)
 
 **[访问官网，查看 3D 手势演示 →](https://qu-bl.github.io/mac-trackpad/)**
 
@@ -18,10 +18,11 @@
 
 ## 直接安装
 
-[下载 Android 1.0（136）](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-136.apk)　·　[下载 Mac 1.0（136）DMG](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg)　·　[SHA-256 校验值](docs/downloads/SHA256SUMS.txt)
+[Android 144 · APK](https://raw.githubusercontent.com/qu-bl/mac-trackpad/main/downloads/MinimalTrackpad-1.0-144.apk)　·　[Mac 144 · ZIP](https://github.com/qu-bl/mac-trackpad/releases/download/v1.0-144/TouchMac-1.0-144.zip)　·　[Linux 144 · DEB](https://github.com/qu-bl/mac-trackpad/releases/tag/v1.0-144)　·　[Mac 136 · 已公证 DMG](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg)　·　[SHA-256 校验值](docs/downloads/SHA256SUMS.txt)
 
 - **Android** 需要 Android 8.0 或更新版本。直接安装 APK 即可，触控板和键盘永久免费。此包使用发行签名，无法覆盖不同签名的调试包。
-- **Mac** 支持 Apple 芯片和 Intel，需 macOS 26.6 或更新版本。已使用 Developer ID 签名并通过 Apple 公证。打开 DMG 后把 TouchMac 拖入「应用程序」，启动并授予辅助功能权限。
+- **Mac** 支持 Apple 芯片和 Intel，需 macOS 26.6 或更新版本。镜像功能需要 Mac 和 Android 两端都更新到 144。Mac 144 使用原 Developer ID 签名，尚未公证，macOS 可能阻止首次打开。只用触控板和键盘可选已公证的 136 版。退出旧版后解压 ZIP 或打开 DMG，将 TouchMac 拖入「应用程序」。
+- **Linux** 在 Debian 13 上按处理器架构选择 amd64 或 arm64 包。[安装和构建](Linux/README.md) · [136 版安装包和对应源码](downloads/linux/)
 - **连接** 打开两端应用，首次用 USB 数据线连接后自动信任。拔线后可自动通过同一局域网或蓝牙重连。Android 8 至 11 支持有线和局域网。Android 和鸿蒙的局域网接收需要 Mac 的 /usr/bin/python3。
 
 [Google Play 封闭测试报名](https://qu-bl.github.io/mac-trackpad/beta/) · Google Play 封测版与上方 APK 分开发布。用同一 Google 账号加入测试群组，再到 Google Play 确认参加。已有资格可直接确认。仅加群或直装 APK 不计入封测。
@@ -38,6 +39,7 @@
 | Android | [客户端与构建说明](Mobile/android/) |
 | HarmonyOS NEXT | [客户端与构建说明](Mobile/harmony/) |
 | macOS | [TouchMac](Apple/Sources/MacApp.swift) · [USB 接收](Apple/HostTools/aoa_transport.c) · [局域网接收](Apple/Sources/android_wifi.py) |
+| Android 镜像 | [Mac 与 Linux 镜像说明](Mirror/README.md) · [Linux 原生接收端](Linux/) |
 | 共享组件 | [手势、键盘、3D 渲染和页面](Mobile/shared/) · [手势模型生成脚本](Scripts/prepare.py) |
 
 ## 自行构建
@@ -71,6 +73,7 @@ open Apple/TouchPadTrial.xcodeproj
 ```sh
 python3 Scripts/version.py --check
 zsh Apple/Tests/run-mobile.zsh
+zsh Apple/Tests/mirror-drag.zsh
 python3 Apple/Tests/store-access.py
 bash Mobile/android/tests.sh
 node Scripts/site.mjs
