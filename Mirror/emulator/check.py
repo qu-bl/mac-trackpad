@@ -117,6 +117,13 @@ def exercise(remove_task):
             for _ in range(8):
                 renew()
             assert pkg in current_focus(), 'Reopened status did not stay in the foreground'
+            if remove_task:
+                shell('am', 'broadcast', '-a', pkg + '.TEST_RECREATE', '-p', pkg)
+                for _ in range(12):
+                    renew()
+                assert 'reattached' in shell('logcat', '-d', '-s', 'MirrorCheck:I')
+                assert pkg in current_focus() and visible(), 'Recreation disconnected mirroring'
+                print('PASS Activity recreation keeps the original session')
             # The guard requires a heartbeat while UI Automator waits for the view to settle.
             with subprocess.Popen([adb, '-s', 'emulator-5554', 'shell', 'uiautomator', 'dump',
                                    '/sdcard/mirror.xml']) as dump:

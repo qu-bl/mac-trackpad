@@ -12,7 +12,16 @@ if ! command -v xwininfo >/dev/null || ! command -v Xvfb >/dev/null || ! python3
   sudo apt-get update -qq
   sudo apt-get install -y xvfb x11-utils libxtst6
 fi
-trap 'if [[ -n "${emu:-}" ]]; then kill "$emu" 2>/dev/null || true; fi; if [[ -n "${screen:-}" ]]; then kill "$screen" 2>/dev/null || true; fi; rm -rf "$work"' EXIT
+cleanup() {
+  for child in "${emu:-}" "${screen:-}"; do
+    if [[ -n "$child" ]]; then
+      kill "$child" 2>/dev/null || true
+      wait "$child" 2>/dev/null || true
+    fi
+  done
+  rm -rf "$work"
+}
+trap cleanup EXIT
 image='system-images;android-35;google_apis;x86_64'
 if [[ ! -e /dev/kvm ]]; then echo "KVM unavailable"; exit 1; fi
 if [[ ! -w /dev/kvm ]]; then
@@ -77,9 +86,18 @@ insert(sys.argv[1], '        running = true;', '''        running = true;
         usb.start();''')
 insert(sys.argv[2], '<application ', '<application android:debuggable="true" ')
 insert(Path(sys.argv[1]).with_name('PadActivity.java'), '        super.onCreate(state);', '''        super.onCreate(state);
-        registerReceiver(new BroadcastReceiver() {
-            public void onReceive(Context c, Intent i) { finishAndRemoveTask(); }
-        }, new IntentFilter("io.bolin.trackpadusb.TEST_REMOVE_TASK"), Context.RECEIVER_EXPORTED);''')
+        IntentFilter tests = new IntentFilter("io.bolin.trackpadusb.TEST_REMOVE_TASK");
+        tests.addAction("io.bolin.trackpadusb.TEST_RECREATE");
+        registerReceiver(testActions, tests, Context.RECEIVER_EXPORTED);
+        if (getLastNonConfigurationInstance() != null) android.util.Log.i("MirrorCheck", "reattached");''')
+insert(Path(sys.argv[1]).with_name('PadActivity.java'), '    @Override protected void onDestroy() {', '''    private final BroadcastReceiver testActions = new BroadcastReceiver() {
+        public void onReceive(Context c, Intent i) {
+            if ("io.bolin.trackpadusb.TEST_RECREATE".equals(i.getAction())) recreate();
+            else finishAndRemoveTask();
+        }
+    };
+    @Override protected void onDestroy() {
+        unregisterReceiver(testActions);''')
 PY
 PAD_ANDROID_OUT="$work/test" bash "$app/build.sh"
 for i in $(seq 1 140); do

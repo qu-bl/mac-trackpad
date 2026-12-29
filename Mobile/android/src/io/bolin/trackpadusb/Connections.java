@@ -24,8 +24,9 @@ final class Connections implements Transport.Observer {
     }
 
     private static final String PERMIT = "io.bolin.trackpadusb.USB_PERMISSION";
-    private final Activity activity;
-    private final Listener listener;
+    private Activity activity;
+    private Listener listener;
+    private final Context app;
     private final UsbManager manager;
     private final NsdManager nsd;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -55,15 +56,16 @@ final class Connections implements Transport.Observer {
     }
 
     Connections(Activity activity, Listener listener) {
-        this.activity = activity; this.listener = listener;
+        reattach(activity, listener);
+        app = activity.getApplicationContext();
         store = new PairingStore(activity.getPreferences(Context.MODE_PRIVATE));
         manager = activity.getSystemService(UsbManager.class);
         nsd = activity.getSystemService(NsdManager.class);
         IntentFilter f = new IntentFilter();
         f.addAction(PERMIT);
         f.addAction(UsbManager.ACTION_USB_ACCESSORY_DETACHED);
-        if (Build.VERSION.SDK_INT >= 33) activity.registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED);
-        else activity.registerReceiver(receiver, f);
+        if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED);
+        else app.registerReceiver(receiver, f);
         vault.execute(() -> {
             List<byte[]> saved = store.read();
             ui.post(() -> {
@@ -75,6 +77,11 @@ final class Connections implements Transport.Observer {
                 publish(); if (running) startDiscovery();
             });
         });
+    }
+
+    void reattach(Activity activity, Listener listener) {
+        this.activity = activity;
+        this.listener = listener;
     }
 
     void publish() {
@@ -100,7 +107,7 @@ final class Connections implements Transport.Observer {
     void destroy() {
         if (running) pause();
         destroyed = true;
-        activity.unregisterReceiver(receiver);
+        app.unregisterReceiver(receiver);
         vault.shutdown();
     }
     Transport activeTransport() {

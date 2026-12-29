@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit;
  * The phone never opens a TCP listener, grants debugging rights or starts scrcpy by itself.
  */
 final class MirrorLink {
-    private final PadActivity activity;
+    private PadActivity activity;
     private final Connections links;
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile Session session;
@@ -24,6 +24,12 @@ final class MirrorLink {
     MirrorLink(PadActivity activity, Connections links) {
         this.activity = activity;
         this.links = links;
+    }
+
+    Connections reattach(PadActivity next) {
+        activity = next;
+        links.reattach(next, next);
+        return links;
     }
 
     boolean sharing() { return active != null; }

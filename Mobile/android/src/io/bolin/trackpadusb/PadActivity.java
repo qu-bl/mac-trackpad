@@ -22,7 +22,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
     private Connections links;
     private MirrorLink mirror;
     private MirrorNotice mirrorNotice;
-    private boolean finishingPad;
+    private boolean finishingPad, retainingMirror;
     private LocalDictation dictation;
     boolean canDictate() { return canSend && ready && resumed && connected && guardRequested; }
     void voiceStatus(String message, boolean listening) {
@@ -44,8 +44,15 @@ public final class PadActivity extends Activity implements Connections.Listener 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
-        links = new Connections(this, this);
-        mirror = new MirrorLink(this, links);
+        Object retained = getLastNonConfigurationInstance();
+        if (retained instanceof MirrorLink) {
+            mirror = (MirrorLink) retained;
+            links = mirror.reattach(this);
+            newVisit = false;
+        } else {
+            links = new Connections(this, this);
+            mirror = new MirrorLink(this, links);
+        }
         dictation = new LocalDictation(this, links);
         layout = new LayoutProbe(this, web, this::device);
         setContentView(web);
@@ -74,6 +81,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.setWebViewClient(new LocalPage(this));
         web.addJavascriptInterface(new Bridge(), "PadNative");
+        if (mirror.sharing()) mirrorChanged(true);
         web.loadUrl(LocalPage.HOME);
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -175,12 +183,20 @@ public final class PadActivity extends Activity implements Connections.Listener 
         if (!mirror.sharing()) newVisit = true;
         super.onStop();
     }
+    // Retain a live session only during an in-process Android configuration change.
+    // Dismissing the task, process death or unplugging can never restore a mirror.
+    @Override public Object onRetainNonConfigurationInstance() {
+        retainingMirror = mirror.sharing() && !isFinishing();
+        return retainingMirror ? mirror : null;
+    }
     @Override protected void onDestroy() {
         finishingPad = true;
         ready = false; canSend = false;
-        mirror.stop();
         dictation.cancel();
-        links.destroy();
+        if (!retainingMirror) {
+            mirror.stop();
+            links.destroy();
+        }
         ui.removeCallbacksAndMessages(null);
         web.removeJavascriptInterface("PadNative");
         if (web.getParent() instanceof ViewGroup) ((ViewGroup)web.getParent()).removeView(web);
