@@ -29,6 +29,7 @@ final class MirrorLink {
     boolean sharing() { return active != null; }
 
     void refresh(boolean visible) {
+        visible = visible && activity.mayMirror();
         Transport link = links.activeTransport();
         if (session != null && (session.link != link || (!visible && !sharing()))) {
             stop();

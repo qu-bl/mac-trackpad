@@ -176,7 +176,8 @@ public final class PadActivity extends Activity implements Connections.Listener 
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
         if (web == null || links == null || mirror == null) return;
-        if (focus) { if (!mirror.sharing()) fitWindow(); device(); mirror.refresh(resumed); }
+        if (focus) { if (!mirror.sharing()) fitWindow(); device(); }
+        mirror.refresh(resumed && focus);
         canSend = resumed && focus && !mirror.sharing();
         updateGuard();
         if (!focus) dictation.cancel();
@@ -285,6 +286,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() { dispatchBack(); }
     private void dispatchBack() {
+        if (mirror.sharing()) { moveTaskToBack(true); return; }
         if (!ready) { moveTaskToBack(true); return; }
         web.evaluateJavascript("!!(window.padEvent && window.padEvent({type:'back'}))", answer -> {
             if (resumed && !isDestroyed() && !"true".equals(answer)) moveTaskToBack(true);
@@ -313,7 +315,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
                 } else ui.post(() -> {
                     if (isDestroyed()) return;
                     if ("ready".equals(type)) { startPage(); return; }
-                    if (!ready || !resumed) return;
+                    if (!ready || !resumed || mirror.sharing()) return;
                     switch (type) {
                         case "copy": copy(msg.optString("text")); break;
                         case "link": link(msg.optString("url")); break;

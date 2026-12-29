@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import re
+from xml.etree import ElementTree
 import shutil
 import subprocess
 import sys
@@ -25,11 +26,33 @@ def shell(*args, binary=False):
 
 
 def visible():
-    return 'Android 镜像' in subprocess.check_output(['xwininfo', '-root', '-tree']).decode(errors='replace')
+    return 'Android' in subprocess.check_output(['xwininfo', '-root', '-tree']).decode(errors='replace')
 
 
 def exercise(remove_task):
     shell('am', 'start', '-W', '-n', pkg + '/.PadActivity')
+    # First launch can show Android's immersive-mode tutorial. Confirm only that
+    # tutorial, exactly as a user would. Never click a permission prompt.
+    time.sleep(2.5)
+    for _ in range(8):
+        focus = next((line for line in shell('dumpsys', 'window', 'windows').splitlines()
+                      if 'mCurrentFocus=' in line), '')
+        if 'ImmersiveModeConfirmation' in focus:
+            shell('uiautomator', 'dump', '/sdcard/window.xml')
+            xml = ElementTree.fromstring(shell('cat', '/sdcard/window.xml'))
+            for item in xml.iter('node'):
+                if item.get('text', '').strip().lower() in ('got it', 'got it!', '知道了'):
+                    x, y, u, v = map(int, re.findall(r'\d+', item.get('bounds')))
+                    shell('input', 'tap', str((x+u)//2), str((y+v)//2))
+                    print('Dismissed first-run Android full-screen tutorial.', flush=True)
+                    break
+            else:
+                raise AssertionError([item.get('text') for item in xml.iter('node') if item.get('text')])
+        elif pkg in focus:
+            break
+        time.sleep(.5)
+    else:
+        raise AssertionError(focus)
     ticket = None
     for _ in range(60):
         ticket = decode(shell('run-as', pkg, 'cat', 'files/beat', binary=True))
@@ -38,6 +61,8 @@ def exercise(remove_task):
         time.sleep(.2)
     assert ticket, 'No Android accessory heartbeat'
     time.sleep(1)
+    ticket = decode(shell('run-as', pkg, 'cat', 'files/beat', binary=True))
+    assert ticket
     with subprocess.Popen([str(GUARD), adb, str(player)], stdin=subprocess.PIPE, bufsize=0) as guard:
         guard.stdin.write((ticket + '\n').encode())
         def renew():
@@ -65,9 +90,10 @@ def exercise(remove_task):
                 if guard.poll() is not None:
                     break
                 try:
-                    renew()
+                    guard.stdin.write(b'.')
                 except BrokenPipeError:
                     break
+                time.sleep(.1)
             assert guard.wait(timeout=.6) == 25, 'Lost phone must stop the session'
             assert time.monotonic()-began < 2.2, 'App stop was not detected promptly'
             assert not visible(), 'Orphan scrcpy window'

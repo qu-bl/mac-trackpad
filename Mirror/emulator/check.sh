@@ -69,7 +69,7 @@ adb -s emulator-5554 shell wm dismiss-keyguard
 adb -s emulator-5554 install "$work"/test/*.apk
 python3 -B "$root/Mirror/emulator/check.py" || {
   adb -s emulator-5554 logcat -d -b crash | tail -40
-  adb -s emulator-5554 logcat -d | grep -E 'avc: denied|startForeground|Exception|EmulatedCable|AndroidRuntime' | tail -25 || true
+  adb -s emulator-5554 logcat -d | grep -E 'connectto|startForeground|EmulatedCable|AndroidRuntime|scrcpy|trackpadusb' | tail -25 || true
   xwininfo -root -tree | head -25 || true
   adb -s emulator-5554 shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|mCurrentFocus' | head || true
   exit 1
