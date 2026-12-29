@@ -151,7 +151,8 @@ with tempfile.TemporaryDirectory() as tmp:
     (work/'MacApp.swift').write_text(mac + test)
     (work/'AndroidWiFiHost.swift').write_text(identity)
     compile_files = ['Wire','Wireless','RemoteKeyboard','ControllerUSBRegistry','NativeUSB',
-                     'MobileFrames','MobilePairing','InputArbiter','AndroidHostUSB']
+                     'MobileFrames','MobilePairing','InputArbiter','AndroidHostUSB',
+                     'MirrorSelection','MirrorTransfer','MirrorDrag','MirrorStream','MirrorControl','MirrorSession','MirrorWindow','MirrorDestination']
     subprocess.run(['swiftc','-j','2','-parse-as-library','-suppress-warnings',
                     *(str(sources/(n+'.swift')) for n in compile_files),
                     work/'MacApp.swift',work/'AndroidWiFiHost.swift','-o',work/'test'],check=True)

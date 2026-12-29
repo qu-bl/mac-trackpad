@@ -16,6 +16,16 @@
 		000000000000000000000013 /* Wireless.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000002 /* Wireless.swift */; };
 		000000000000000000000014 /* USB.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000003 /* USB.swift */; };
 		000000000000000000000015 /* MacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000004 /* MacApp.swift */; };
+		FA0000000000000000000021 /* MirrorDrag.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000022 /* MirrorDrag.swift */; };
+		FA0000000000000000000071 /* MirrorDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000072 /* MirrorDestination.swift */; };
+		FA0000000000000000000031 /* MirrorStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000032 /* MirrorStream.swift */; };
+		FA0000000000000000000041 /* MirrorControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000042 /* MirrorControl.swift */; };
+		FA0000000000000000000051 /* MirrorSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000052 /* MirrorSession.swift */; };
+		FA0000000000000000000061 /* MirrorWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000062 /* MirrorWindow.swift */; };
+		FAC1F00000000000000000A1 /* MirrorChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAC1F00000000000000000A2 /* MirrorChrome.swift */; };
+		FAC1F00000000000000000B1 /* MirrorDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAC1F00000000000000000B2 /* MirrorDisplay.swift */; };
+		FA0000000000000000000011 /* MirrorTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000012 /* MirrorTransfer.swift */; };
+		FA0000000000000000000001 /* MirrorSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000002 /* MirrorSelection.swift */; };
 		000000000000000000000021 /* Wire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000001 /* Wire.swift */; };
 		000000000000000000000022 /* Wireless.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000002 /* Wireless.swift */; };
 		000000000000000000000023 /* USB.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000003 /* USB.swift */; };
@@ -23,6 +33,7 @@
 		F00000000000000000000024 /* OfflineVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000000005 /* OfflineVoice.swift */; };
 		000000000000000000000025 /* TouchSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000006 /* TouchSurface.swift */; };
 		000000000000000000000042 /* GitHubLogo-Notice.txt in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000044; };
+		FA0000000000000000000081 /* Samport-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000082 /* Samport-LICENSE.txt */; };
 		000000000000000000000052 /* MacAppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000051; };
 		000000000000000000000053 /* MacAppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000051; };
 		00000000000000000000008B /* ClayGestureHand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000008A; };
@@ -40,6 +51,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		FA0000000000000000000082 /* Samport-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Samport-LICENSE.txt"; sourceTree = "<group>"; };
         B12200000000000000000005 = {isa = PBXFileReference; lastKnownFileType = text; path = mobile.cnf; sourceTree = "<group>"; };
         B12200000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobilePairing.swift; sourceTree = "<group>"; };
         B12200000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileFrames.swift; sourceTree = "<group>"; };
@@ -49,6 +61,16 @@
 		000000000000000000000002 /* Wireless.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wireless.swift; sourceTree = "<group>"; };
 		000000000000000000000003 /* USB.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USB.swift; sourceTree = "<group>"; };
 		000000000000000000000004 /* MacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacApp.swift; sourceTree = "<group>"; };
+		FA0000000000000000000022 /* MirrorDrag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorDrag.swift; sourceTree = "<group>"; };
+		FA0000000000000000000072 /* MirrorDestination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorDestination.swift; sourceTree = "<group>"; };
+		FA0000000000000000000032 /* MirrorStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorStream.swift; sourceTree = "<group>"; };
+		FA0000000000000000000042 /* MirrorControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorControl.swift; sourceTree = "<group>"; };
+		FA0000000000000000000052 /* MirrorSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorSession.swift; sourceTree = "<group>"; };
+		FA0000000000000000000062 /* MirrorWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorWindow.swift; sourceTree = "<group>"; };
+		FAC1F00000000000000000A2 /* MirrorChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorChrome.swift; sourceTree = "<group>"; };
+		FAC1F00000000000000000B2 /* MirrorDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorDisplay.swift; sourceTree = "<group>"; };
+		FA0000000000000000000012 /* MirrorTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorTransfer.swift; sourceTree = "<group>"; };
+		FA0000000000000000000002 /* MirrorSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirrorSelection.swift; sourceTree = "<group>"; };
 		000000000000000000000005 /* PhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneApp.swift; sourceTree = "<group>"; };
 		F00000000000000000000005 /* OfflineVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineVoice.swift; sourceTree = "<group>"; };
 		000000000000000000000006 /* TouchSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchSurface.swift; sourceTree = "<group>"; };
@@ -76,6 +98,16 @@
 				000000000000000000000002 /* Wireless.swift */,
 				000000000000000000000003 /* USB.swift */,
 				000000000000000000000004 /* MacApp.swift */,
+				FA0000000000000000000022 /* MirrorDrag.swift */,
+				FA0000000000000000000072 /* MirrorDestination.swift */,
+				FA0000000000000000000032 /* MirrorStream.swift */,
+				FA0000000000000000000042 /* MirrorControl.swift */,
+				FA0000000000000000000052 /* MirrorSession.swift */,
+				FA0000000000000000000062 /* MirrorWindow.swift */,
+				FAC1F00000000000000000A2 /* MirrorChrome.swift */,
+				FAC1F00000000000000000B2 /* MirrorDisplay.swift */,
+				FA0000000000000000000012 /* MirrorTransfer.swift */,
+				FA0000000000000000000002 /* MirrorSelection.swift */,
                 0000000000000000000000C1,
                 0000000000000000000000F7,
                 0000000000000000000000BB,
@@ -93,6 +125,7 @@
 				00000000000000000000008A /* ClayGestureHand.swift */,
                 0000000000000000000000F9 /* PrivacyInfo.xcprivacy */,
 				000000000000000000000044 /* GitHubLogo-Notice.txt */,
+				FA0000000000000000000082 /* Samport-LICENSE.txt */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -196,7 +229,7 @@
 		000000000000000000000054 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (B12200000000000000000006, 0000000000000000000000BA, 000000000000000000000052 /* MacAppIcon.icon in Resources */, 0000000000000000000000A4 /* MacTestTrackpad.icon in Resources */,);
+			files = (B12200000000000000000006, 0000000000000000000000BA, 000000000000000000000052 /* MacAppIcon.icon in Resources */, 0000000000000000000000A4 /* MacTestTrackpad.icon in Resources */, FA0000000000000000000081 /* Samport-LICENSE.txt in Resources */,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
@@ -236,6 +269,16 @@
 				000000000000000000000013 /* Wireless.swift in Sources */,
 				000000000000000000000014 /* USB.swift in Sources */,
 				000000000000000000000015 /* MacApp.swift in Sources */,
+				FA0000000000000000000021 /* MirrorDrag.swift in Sources */,
+				FA0000000000000000000071 /* MirrorDestination.swift in Sources */,
+				FA0000000000000000000031 /* MirrorStream.swift in Sources */,
+				FA0000000000000000000041 /* MirrorControl.swift in Sources */,
+				FA0000000000000000000051 /* MirrorSession.swift in Sources */,
+				FA0000000000000000000061 /* MirrorWindow.swift in Sources */,
+				FAC1F00000000000000000A1 /* MirrorChrome.swift in Sources */,
+				FAC1F00000000000000000B1 /* MirrorDisplay.swift in Sources */,
+				FA0000000000000000000011 /* MirrorTransfer.swift in Sources */,
+				FA0000000000000000000001 /* MirrorSelection.swift in Sources */,
                 0000000000000000000000C2,
                 0000000000000000000000BC,
                 0000000000000000000000FC,

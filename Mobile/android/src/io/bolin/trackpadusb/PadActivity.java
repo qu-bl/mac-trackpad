@@ -224,7 +224,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
         isActive = isActive && !mirror.sharing();
         canSend = isActive && hasWindowFocus();
         updateGuard();
-        event(obj("type","active","active",isActive,"newVisit",newVisit));
+        event(obj("type","active","active",isActive,"newVisit",newVisit,"mirroring",mirror.sharing()));
         if (isActive && ready) newVisit = false;
     }
 

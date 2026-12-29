@@ -49,7 +49,7 @@ def click_home():
     lib.XCloseDisplay(d)
 
 
-def exercise(remove_task):
+def exercise(remove_task, stop_button=False):
     shell('am', 'start', '-W', '-n', pkg + '/.PadActivity')
     # First launch can show Android's immersive-mode tutorial. Confirm only that
     # tutorial, exactly as a user would. Never click a permission prompt.
@@ -141,6 +141,39 @@ def exercise(remove_task):
                        for n in xml.iter('node'))
             assert pkg in current_focus() and visible()
             print('PASS Automatic background, re-open notice and visible stop action')
+            if stop_button:
+                action = next(n for n in xml.iter('node') if n.get('text') == '停止镜像'
+                              and n.get('clickable') == 'true')
+                x, y, u, v = map(int, re.findall(r'\d+', action.get('bounds')))
+                renew()
+                shell('input', 'tap', str((x+u)//2), str((y+v)//2))
+                # No further actions in the phone UI. Stopping should restore
+                # the original pad and a new ticket, without opening a window.
+                deadline = time.monotonic() + 4
+                while guard.poll() is None and time.monotonic() < deadline:
+                    try:
+                        guard.stdin.write(b'.')
+                    except BrokenPipeError:
+                        break
+                    time.sleep(.1)
+                assert guard.wait(timeout=1) in (0, 25)
+                fresh = None
+                for _ in range(25):
+                    fresh = decode(shell('run-as', pkg, 'cat', 'files/beat', binary=True))
+                    if fresh and fresh != ticket:
+                        break
+                    time.sleep(.15)
+                assert fresh and fresh != ticket, 'No fresh heartbeat after Stop'
+                assert pkg in current_focus() and not visible()
+                assert 'isForeground=true' not in shell('dumpsys', 'activity', 'services', pkg)
+                shell('uiautomator', 'dump', '/sdcard/pad-after-stop.xml')
+                restored = ElementTree.fromstring(shell('cat', '/sdcard/pad-after-stop.xml'))
+                assert not any(n.get('text') == '停止镜像' for n in restored.iter('node'))
+                assert any(n.get('class') == 'android.webkit.WebView' and n.get('package') == pkg
+                           for n in restored.iter('node')), 'Touch surface not visible after Stop'
+                assert not visible() and pkg in current_focus()
+                print('PASS Stop restores the pad, renews the ticket and leaves mirroring off')
+                return
             click_home()
             for _ in range(14):
                 renew()
@@ -174,3 +207,4 @@ def exercise(remove_task):
 
 exercise(False)
 exercise(True)
+exercise(False, stop_button=True)

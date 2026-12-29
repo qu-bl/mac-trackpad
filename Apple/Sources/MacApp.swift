@@ -846,6 +846,10 @@ private struct PhysicalTrackpad:View {
 }
 
 private enum MacPanelText {
+    // The trackpad artwork stays white in both appearances.
+    static let padCaption=Color(white:0.12)
+    static let padLink=Color(red:0.0,green:0.28,blue:0.60)
+
     // Resolve against the material's current appearance, even while this panel is open.
     static let primary=Color(nsColor: .labelColor)
     static let secondary=Color(nsColor: .secondaryLabelColor)
@@ -866,6 +870,8 @@ private struct MacTrackpadPanel:View {
         let motion=presentation.keyboardMotion
         let boardTravel=presentation.trackpadCompression
         let shellProgress=min(1,max(0,amount))
+        let padScale=MacSectionMetrics.boardScale(shellProgress)
+        let padCenter=MacSectionMetrics.trackpadCenter(boardTravel)
         let showcaseScale=0.088+(1-0.088)*presentation.keyboardShowcase
         let width=MacSectionMetrics.width(shellProgress)
         let listHeight=presentation.visibleListHeight
@@ -888,13 +894,13 @@ private struct MacTrackpadPanel:View {
                 .allowsHitTesting(false)
             }
             PhysicalTrackpad(link:model.visualLink,presented:presentation.expanded,showIndicator:presentation.indicatorVisible,showcase:presentation.keyboardShowcase,feedback:model.feedback)
-                .scaleEffect(MacSectionMetrics.boardScale(shellProgress))
+                .scaleEffect(padScale)
                 .opacity(presentation.modelOpacity)
-                .position(x:MacSectionMetrics.trackpadCenter(boardTravel),y:MacSectionMetrics.deviceCenterY)
+                .position(x:padCenter,y:MacSectionMetrics.deviceCenterY)
             VStack(spacing:3) {
                 Text(model.connectionCaption)
                     .font(.system(size:11,weight:.medium))
-                    .foregroundStyle(MacPanelText.primary)
+                    .foregroundStyle(MacPanelText.padCaption)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal:false,vertical:true)
                 if !model.hasInputAccess {
@@ -908,8 +914,8 @@ private struct MacTrackpadPanel:View {
                     }
                 }
             }
-            .frame(width:246,height:50,alignment:.top)
-            .position(x:max(126,MacSectionMetrics.trackpadCenter(boardTravel)),y:147)
+            .frame(width:(MacSectionMetrics.trackpadPhotoWidth-12)*padScale,height:50,alignment:.top)
+            .position(x:padCenter,y:147)
             .opacity(showCaption ? 1:0)
             .animation(.easeInOut(duration:presentation.indicatorVisible ? 0.25:MenuPanelFlight.indicatorFadeOut),
                        value:showCaption)
@@ -966,7 +972,7 @@ private struct MacTrackpadPanel:View {
             Text(label)
                 .font(.system(size:11,weight:.medium))
                 .underline()
-                .foregroundStyle(MacPanelText.link)
+                .foregroundStyle(MacPanelText.padLink)
                 .padding(.horizontal,6)
                 .padding(.vertical,3)
                 .contentShape(Rectangle())
@@ -1045,8 +1051,55 @@ private enum MenuPanelFlight {
     }
 }
 
-@MainActor private final class MenuStatusGlyphView:NSImageView {
+@MainActor private final class MenuStatusContent:NSView {
+    let glyph=NSImageView(frame:NSRect(x:0,y:0,width:19,height:15))
+    private let progress=NSTextField(labelWithString:"")
+    private var glyphY:CGFloat=0
+    private var glyphWidth:CGFloat {NSStatusBar.system.thickness}
+
+    override init(frame:NSRect) {
+        super.init(frame:frame)
+        autoresizingMask=[.width,.height]
+        setAccessibilityElement(false)
+        glyph.imageScaling = .scaleNone
+        glyph.imageAlignment = .alignCenter
+        glyph.contentTintColor = .labelColor
+        glyph.setAccessibilityElement(false)
+        glyph.wantsLayer=true
+        addSubview(glyph)
+        progress.font = .monospacedDigitSystemFont(ofSize:12,weight:.medium)
+        progress.alignment = .right
+        progress.lineBreakMode = .byTruncatingTail
+        progress.setAccessibilityElement(false)
+        progress.isHidden=true
+        addSubview(progress)
+    }
+    required init?(coder:NSCoder) {fatalError()}
     override func hitTest(_ point:NSPoint)->NSView? {nil}
+
+    // Extend to the left so the glyph and the panel opened from it stay put.
+    var glyphSlot:CGRect {
+        let width=progress.isHidden ? bounds.width:min(bounds.width,glyphWidth)
+        return CGRect(x:bounds.maxX-width,y:bounds.minY,width:width,height:bounds.height)
+    }
+    func positionGlyph(_ offset:CGFloat) {
+        glyphY=offset
+        glyph.setFrameOrigin(NSPoint(x:glyphSlot.midX-9.5,y:bounds.midY-7.5+offset))
+    }
+    override func layout() {
+        super.layout()
+        positionGlyph(glyphY)
+        progress.frame=CGRect(x:4,y:bounds.midY-8,width:max(0,glyphSlot.minX-6),height:16)
+    }
+    func show(_ text:String?,in item:NSStatusItem) {
+        progress.stringValue=text ?? ""
+        let hidden=text == nil
+        guard progress.isHidden != hidden else{return}
+        progress.isHidden=hidden
+        // Reserve a constant width even as the digit count changes.
+        item.length=hidden ? NSStatusItem.squareLength:glyphWidth+80
+        needsLayout=true
+    }
 }
 
 @MainActor private final class MacGlassPanel:NSPanel {
@@ -1143,6 +1196,15 @@ private struct PermissionSettingsVisit {
     private var mirrorDeadline:TimeInterval=0
     private var mirrorWorker:Process?
     private var mirrorPipe:FileHandle?
+    private var mirrorDrag:MirrorDrag?
+    fileprivate var mirrorTransferStatus:((String?)->Void)?
+    fileprivate private(set) var mirrorWindow:MirrorWindow?
+    @Published fileprivate private(set) var mirrorStartingID:String?
+    private var mirrorMessageDeadline:TimeInterval=0
+    private func mirrorError(_ message:String) {
+        mirrorMessage=message
+        mirrorMessageDeadline=mirrorClock+5
+    }
     private var mirrorClock:TimeInterval {ProcessInfo.processInfo.systemUptime}
 
     private func observeMirror(_ data:Data, from slot:Slot) {
@@ -1165,6 +1227,11 @@ private struct PermissionSettingsVisit {
         mirrorDeadline=mirrorClock+1.9
     }
     private func stopMirror() {
+        mirrorWindow?.stop()
+        mirrorWindow=nil
+        mirrorDrag?.stop()
+        mirrorDrag=nil
+        if mirrorStartingID != nil {mirrorStartingID=nil}
         let worker=mirrorWorker
         mirrorWorker=nil
         try? mirrorPipe?.close()
@@ -1175,9 +1242,11 @@ private struct PermissionSettingsVisit {
     private func clearMirror() {
         stopMirror()
         mirrorKey=nil
+        if !mirrorMessage.isEmpty {mirrorMessage=""}
         if mirrorReadyID != nil {mirrorReadyID=nil}
     }
     private func mirrorTick() {
+        if !mirrorMessage.isEmpty && mirrorClock>=mirrorMessageDeadline {mirrorMessage=""}
         guard let id=mirrorReadyID else{return}
         guard running,mirrorClock<mirrorDeadline,slots[id]?.trusted==true,owners[.android]==id
         else { clearMirror();return }
@@ -1186,44 +1255,49 @@ private struct PermissionSettingsVisit {
         }
     }
     fileprivate func toggleMirror(_ record:TrustedController) {
-        if mirroringID==record.id {clearMirror();return}
+        if mirroringID==record.id || mirrorStartingID==record.id {clearMirror();return}
         mirrorMessage=""
         guard running,record.platform == .android,record==slots[record.id]?.record,
               mirrorReadyID==record.id,owners[.android]==record.id,mirrorClock<mirrorDeadline,
               let ticket=mirrorKey,mirrorWorker==nil else{
-            mirrorMessage="请在安卓上打开新版极简触控板，连接后再试。";return
+            mirrorError("请在安卓上打开新版极简触控板，连接后再试。");return
         }
-        let tools=Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/scrcpy").path
+        let bundle=Bundle.main.bundleURL
+        let tools=bundle.appendingPathComponent("Contents/Resources/MirrorTools").path
+        let legacyTools=bundle.appendingPathComponent("Contents/Helpers/scrcpy").path
         func executable(_ name:String, extra:[String]=[])->String? {
             let local=FileManager.default.homeDirectoryForCurrentUser.path+"/.local/share/minimal-trackpad/scrcpy-5.2"
-            return ([tools,local,"/opt/homebrew/bin","/usr/local/bin"]+extra).map{$0+"/"+name}
+            return ([tools,legacyTools,local,"/opt/homebrew/bin","/usr/local/bin"]+extra).map{$0+"/"+name}
                 .first{FileManager.default.isExecutableFile(atPath:$0)}
         }
         guard let helper=Bundle.main.url(forAuxiliaryExecutable:"mirror-guard"),
               let adb=executable("adb",extra:[FileManager.default.homeDirectoryForCurrentUser.path+"/Library/Android/sdk/platform-tools"]),
               let scrcpy=executable("scrcpy") else {
-            mirrorMessage="电脑缺少镜像组件。请安装 scrcpy 和 Android 平台工具。";return
+            mirrorError("电脑缺少镜像组件。请安装 scrcpy 和 Android 平台工具。");return
         }
         let process=Process(),pipe=Pipe()
         guard fcntl(pipe.fileHandleForWriting.fileDescriptor,F_SETNOSIGPIPE,1) != -1 else {
-            mirrorMessage="无法建立镜像控制通道。";return
+            mirrorError("无法建立镜像控制通道。");return
         }
         process.executableURL=helper
-        process.arguments=[adb,scrcpy]
+        let status=Pipe()
+        let server=URL(fileURLWithPath:tools).appendingPathComponent("scrcpy-server")
+        let native=FileManager.default.isReadableFile(atPath:server.path)
+        process.arguments=[adb,scrcpy,native ? "--mac-native" : "--mac-session"]
         process.standardInput=pipe
-        process.standardOutput=FileHandle.nullDevice
+        process.standardOutput=status
         process.standardError=FileHandle.nullDevice
         process.terminationHandler={ [weak self] p in
             DispatchQueue.main.async { [weak self] in
                 guard let self,self.mirrorWorker===p else{return}
                 self.stopMirror()
                 switch p.terminationStatus {
-                case 0: break
-                case 20: self.mirrorMessage="缺少 scrcpy 或 Android 平台工具。"
-                case 21,22: self.mirrorMessage="请解锁安卓并允许这台电脑调试。无线连接需先配对无线调试。"
-                case 23: self.mirrorMessage="请将极简触控板留在安卓前台，再点一次镜像。"
-                case 24: self.mirrorMessage="镜像窗口无法打开，请检查 scrcpy 版本与连接。"
-                default: self.mirrorMessage="镜像连接已结束。"
+                case 0,25: break
+                case 20: self.mirrorError("缺少 scrcpy 或 Android 平台工具。")
+                case 21,22: self.mirrorError("请解锁安卓并允许这台电脑调试。无线连接需先配对无线调试。")
+                case 23: self.mirrorError("请将极简触控板留在安卓前台，再点一次镜像。")
+                case 24: self.mirrorError("镜像窗口无法打开，请检查 scrcpy 版本与连接。")
+                default: self.mirrorError("镜像连接已结束。")
                 }
             }
         }
@@ -1231,15 +1305,52 @@ private struct PermissionSettingsVisit {
             try process.run()
             mirrorWorker=process
             mirrorPipe=pipe.fileHandleForWriting
-            if let source=mobileRoutes[.android] {
-                lost(source)
-                freshness[source]=Date()
-            }
-            mirroringID=record.id
+            mirrorStartingID=record.id
             try mirrorPipe?.write(contentsOf:Data((ticket+"\n").utf8))
+            // The guard emits one short line only after the phone has replied.
+            // A failed handshake must never mute a working trackpad.
+            let reader=status.fileHandleForReading
+            DispatchQueue.global(qos:.userInitiated).async { [weak self] in
+                defer { try? reader.close() }
+                var response=Data()
+                while response.count<300, response.last != 10 {
+                    guard let byte=try? reader.read(upToCount:1),!byte.isEmpty else{return}
+                    response.append(byte)
+                }
+                let endpoint=MirrorEndpoint(response)
+                DispatchQueue.main.async { [weak self] in
+                    guard let self,self.mirrorWorker===process,process.isRunning,
+                          self.mirrorStartingID==record.id,self.mirrorKey==ticket else{return}
+                    guard let endpoint else {
+                        self.stopMirror()
+                        self.mirrorError("无法确认镜像设备，请重新连接。")
+                        return
+                    }
+                    if let source=self.mobileRoutes[.android] {
+                        self.lost(source)
+                        self.freshness[source]=Date()
+                    }
+                    self.mirrorStartingID=nil
+                    self.mirroringID=record.id
+                    let executable=URL(fileURLWithPath:adb)
+                    let drag=MirrorDrag(endpoint:endpoint,adb:executable,native:native)
+                    self.mirrorDrag=drag
+                    drag.status = { [weak self,weak drag] message in
+                        guard let self,let drag,self.mirrorDrag===drag else{return}
+                        self.mirrorTransferStatus?(message)
+                    }
+                    if native {
+                        self.mirrorWindow=MirrorWindow(endpoint:endpoint,adb:executable,jar:server,drag:drag) { [weak self] failed in
+                            guard let self,self.mirrorWorker===process else{return}
+                            self.stopMirror()
+                            if failed { self.mirrorError("镜像画面已中断，请检查手机连接。") }
+                        }
+                    }
+                }
+            }
         } catch {
             stopMirror()
-            mirrorMessage="无法启动镜像组件，请检查安装。"
+            mirrorError("无法启动镜像组件，请检查安装。")
         }
     }
     fileprivate var deviceNotice:String {controllerMessage.isEmpty ? mirrorMessage : controllerMessage}
@@ -1613,9 +1724,11 @@ private struct PermissionSettingsVisit {
         })
         refreshControllers()
         refreshTransports()
-        timer=Timer.scheduledTimer(withTimeInterval:0.4,repeats:true){[weak self] _ in
+        let refresh=Timer(timeInterval:0.4,repeats:true){[weak self] _ in
             Task { @MainActor in self?.tick() }
         }
+        timer=refresh
+        RunLoop.main.add(refresh,forMode:.common)
     }
     private func startApple(_ slot:Slot,_ record:PadPairRecord){
         let direct=DirectUSB()
@@ -1847,12 +1960,13 @@ private struct ControllerManager:View {
                         row(record.name,subtitle:"…"+String(record.serial.suffix(5))) {
                             if record.platform == .android {
                                 let active = model.mirroringID==record.id
-                                Button(active ? "停止镜像":"开启镜像") {model.toggleMirror(record)}
+                                let starting = model.mirrorStartingID==record.id
+                                Button(starting ? "取消启动" : (active ? "停止镜像":"开启镜像")) {model.toggleMirror(record)}
                                     .buttonStyle(.borderless)
                                     .disabled(!active && model.mirrorReadyID != record.id)
                                     .foregroundStyle(active ? Color.red : MacPanelText.link)
                                     .fixedSize()
-                                    .help("安卓需允许此电脑调试。关闭窗口或划掉手机端应用即可停止。")
+                                    .help(active ? "在安卓系统文件管理器里长按文件，拖到 Mac 桌面即可复制。" : "安卓需允许此电脑调试。关闭窗口或划掉手机端应用即可停止。")
                             }
                             Button("移除",role:.destructive){model.forgetController(record)}
                                 .buttonStyle(.borderless)
@@ -1911,7 +2025,8 @@ private struct ControllerManager:View {
     private var panelBackdrop:NSVisualEffectView?
     private var compactPanelFrame=CGRect.zero
     private var statusShowsChevron=false
-    private var menuGlyphView:MenuStatusGlyphView?
+    private var menuContent:MenuStatusContent?
+    private var transferMessage:String?
     private var renderedGlyph=MenuPanelFlight.Glyph.resting(false)
     private var panelExpandedSize:NSSize {
         NSSize(width:MacSectionMetrics.width(model.keyboardVisible ? 1:0),
@@ -1932,19 +2047,21 @@ private struct ControllerManager:View {
             button.title=""
             button.image=nil
             button.isBordered=false
-            let glyph=MenuStatusGlyphView(frame:NSRect(x:0,y:0,width:19,height:15))
-            glyph.image=Self.trackpadIcon
-            glyph.imageScaling = .scaleNone
-            glyph.imageAlignment = .alignCenter
-            glyph.contentTintColor = .labelColor
-            glyph.setAccessibilityElement(false)
-            glyph.wantsLayer=true
-            button.addSubview(glyph)
-            menuGlyphView=glyph
+            let content=MenuStatusContent(frame:button.bounds)
+            content.glyph.image=Self.trackpadIcon
+            button.addSubview(content)
+            menuContent=content
             applyMenuGlyph(.resting(false))
             button.target=self
             button.action=#selector(togglePanel)
             button.sendAction(on:[.leftMouseDown])
+        }
+        // Transfer ticks only update the status item, never the SwiftUI panel.
+        model.mirrorTransferStatus = { [weak self] message in
+            guard let self,let item=self.item,self.transferMessage != message else{return}
+            self.transferMessage=message
+            self.menuContent?.show(message,in:item)
+            self.refreshStatusLabel()
         }
         subscription=model.objectWillChange.sink { [weak self] _ in
             DispatchQueue.main.async { self?.refresh() }
@@ -1968,6 +2085,18 @@ private struct ControllerManager:View {
         if ProcessInfo.processInfo.arguments.contains("--show-status-panel") {
             DispatchQueue.main.asyncAfter(deadline:.now()+0.45) { [weak self] in self?.togglePanel() }
         }
+    }
+    // Double-clicking an already running menu-bar app should reveal the
+    // connected-device controls. Mirroring still requires an explicit click.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if let mirror = model.mirrorWindow {
+            mirror.bringForward()
+        } else if !panelWantsVisible {
+            model.showControllerList = true
+            togglePanel()
+            model.refreshControllers()
+        }
+        return false
     }
     private func makeGlassPanel()->MacGlassPanel {
         let size=panelExpandedSize
@@ -2026,14 +2155,15 @@ private struct ControllerManager:View {
         return panel
     }
     private func applyMenuGlyph(_ pose:MenuPanelFlight.Glyph) {
-        guard let glyph=menuGlyphView,let button=item?.button else{return}
+        guard let content=menuContent else{return}
+        let glyph=content.glyph
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if renderedGlyph.chevron != pose.chevron {
             glyph.alphaValue=0
             glyph.image=pose.chevron ? Self.chevronIcon:Self.trackpadIcon
         }
-        glyph.setFrameOrigin(NSPoint(x:button.bounds.midX-9.5,y:button.bounds.midY-7.5+pose.y))
+        content.positionGlyph(pose.y)
         glyph.alphaValue=pose.opacity
         renderedGlyph=pose
         CATransaction.commit()
@@ -2054,7 +2184,7 @@ private struct ControllerManager:View {
         presentation.trackpadCompression=presentation.keyboardAmount
         let panel=glassPanel ?? makeGlassPanel()
         glassPanel=panel
-        let anchor=host.convertToScreen(button.convert(button.bounds,to:nil))
+        let anchor=host.convertToScreen(button.convert(menuContent?.glyphSlot ?? button.bounds,to:nil))
         let limits=(host.screen ?? NSScreen.main)?.visibleFrame ?? anchor.insetBy(dx:-300,dy:-220)
         let top=anchor.minY-8
         let extra=MacSectionMetrics.listHeight(model.showControllerList,top:top,screenBottom:limits.minY+6,preferred:model.controllerPanelHeight)
@@ -2222,9 +2352,13 @@ private struct ControllerManager:View {
     }
     private func refresh() {
         resizeSectionsIfNeeded()
-        let message=model.info
+        refreshStatusLabel()
+    }
+    private func refreshStatusLabel() {
+        let message=transferMessage ?? model.info
         item?.button?.toolTip=(statusShowsChevron ? "收起极简触控板":"极简触控板")+" · "+message
-        item?.button?.setAccessibilityLabel(statusShowsChevron ? "收起极简触控板":"展开极简触控板："+message)
+        let label=statusShowsChevron ? "收起极简触控板":"展开极简触控板"
+        item?.button?.setAccessibilityLabel(statusShowsChevron && transferMessage == nil ? label:label+"："+message)
     }
     private static let chevronIcon:NSImage = {
         let image=NSImage(size:NSSize(width:19,height:15),flipped:false){_ in
@@ -2319,7 +2453,7 @@ private struct ControllerManager:View {
               let panel=glassPanel,let canvas=panel.contentView as? MacPanelClipView,
               let button=item?.button,let host=button.window else{return}
         let size=panelExpandedSize
-        let anchor=host.convertToScreen(button.convert(button.bounds,to:nil))
+        let anchor=host.convertToScreen(button.convert(menuContent?.glyphSlot ?? button.bounds,to:nil))
         let limits=(host.screen ?? NSScreen.main)?.visibleFrame ?? anchor.insetBy(dx:-300,dy:-220)
         let compactX=min(max(anchor.midX-MacSectionMetrics.compactWidth/2,limits.minX+6),
                          limits.maxX-MacSectionMetrics.compactWidth-6)

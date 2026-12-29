@@ -1,5 +1,6 @@
 // One child per user click. Never start a mirror from a heartbeat or a reconnect.
 // stdin: 12 hex ticket + newline, then a dot every <= 1 s. stdout: "live\n".
+// Only --mac-session adds the child PID and verified serial to that line.
 // No shell, no forwarding port, no device settings changes and no global ADB shutdown.
 #include <algorithm>
 #include <array>
@@ -185,7 +186,7 @@ struct Session {
         }
         throw WrongDevice;
     }
-    int run(const string& adb,const string& player,const string& ticket) {
+    int run(const string& adb,const string& player,const string& ticket,bool macSession,bool native) {
         if (ticket.size()!=12 || ticket[0]>'3' ||
             ticket.find_first_not_of("0123456789abcdef")!=string::npos) return Refused;
         if (adb.empty() || player.empty() || adb[0]!='/' || player[0]!='/' ||
@@ -214,15 +215,32 @@ struct Session {
         if (!sendAll(phone.n,"M") || take(phone.n,1,4200ms)!="Y") return Refused;
         check();
         Child window;
-        if (!window.launch(player,{"--serial="+id,"--window-title=极简触控板 · Android 镜像",
+        if (!native && !window.launch(player,{"--serial="+id,"--window-title=极简触控板 · Android 镜像",
                                     "--no-clipboard-autosync", "--no-power-on", "--no-audio"})) return Player;
-        puts("live");
-        fflush(stdout);
+        // The first '?' backgrounds the Android app. Catch immediate startup errors
+        // before that ping, without assuming a particular scrcpy log format.
+        auto startup = Clock::now()+350ms;
+        while (!native && Clock::now()<startup) {
+            check();
+            int status;
+            if (!native && window.ended(status)) return status==0 ? Clean : Player;
+            pollfd stop[]={{phone.n,POLLIN,0},{STDIN_FILENO,POLLIN,0}};
+            if (poll(stop,2,25)>0 && stop[0].revents) return Lost;
+        }
+        bool announced = false;
         while (true) {
             check();
             int status;
-            if (window.ended(status)) return status==0 ? Clean : Player;
+            if (!native && window.ended(status)) return status==0 ? Clean : Player;
             if (!sendAll(phone.n,"?") || take(phone.n,1,1100ms)!="!") return Lost;
+            if (!announced) {
+                check();
+                if (!native && window.ended(status)) return status==0 ? Clean : Player;
+                if (macSession) printf("live\t%ld\t%s\n",long(native ? getppid() : window.pid),id.c_str());
+                else puts("live");
+                fflush(stdout);
+                announced=true;
+            }
             pollfd stop[]={{phone.n,POLLIN,0},{STDIN_FILENO,POLLIN,0}};
             if (poll(stop,2,350)>0 && stop[0].revents) return Lost;
         }
@@ -234,10 +252,17 @@ int main(int argc,char** argv) {
     using namespace mirror;
     Session session;
 #ifdef PAD_GUARD_TEST
-    if (argc!=4) return Missing;
-    session.port=std::atoi(argv[3]);
+    constexpr int required = 4;
 #else
-    if (argc!=3) return Missing;
+    constexpr int required = 3;
+#endif
+    // The native Mac client owns its decoder and surface. Keep the same
+    // one-use ticket, heartbeat timeout and foreground requirements.
+    bool native = argc==required+1 && !std::strcmp(argv[required],"--mac-native");
+    bool macSession = native || (argc==required+1 && !std::strcmp(argv[required],"--mac-session"));
+    if (argc!=required && !macSession) return Missing;
+#ifdef PAD_GUARD_TEST
+    session.port=std::atoi(argv[3]);
 #endif
     signal(SIGPIPE,SIG_IGN);
     signal(SIGTERM,interrupt);
@@ -246,6 +271,6 @@ int main(int argc,char** argv) {
     char line[14]{};
     pollfd p{0,POLLIN,0};
     if (poll(&p,1,2000)<=0 || !fgets(line,sizeof line,stdin) || line[12]!='\n') return Refused;
-    try { return session.run(argv[1],argv[2],std::string(line,12)); }
+    try { return session.run(argv[1],argv[2],std::string(line,12),macSession,native); }
     catch (Code code) { return code; }
 }

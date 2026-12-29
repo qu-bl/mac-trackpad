@@ -86,6 +86,7 @@ insert(sys.argv[1], '        running = true;', '''        running = true;
         usb.start();''')
 insert(sys.argv[2], '<application ', '<application android:debuggable="true" ')
 insert(Path(sys.argv[1]).with_name('PadActivity.java'), '        super.onCreate(state);', '''        super.onCreate(state);
+        getPreferences(MODE_PRIVATE).edit().putBoolean(INTRO, true).apply();
         IntentFilter tests = new IntentFilter("io.bolin.trackpadusb.TEST_REMOVE_TASK");
         tests.addAction("io.bolin.trackpadusb.TEST_RECREATE");
         registerReceiver(testActions, tests, Context.RECEIVER_EXPORTED);

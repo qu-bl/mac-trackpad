@@ -156,6 +156,17 @@ function intro(platform){
   f.foreground();f.tick(5000);assert(f.shown());
 }
 {
+  const f=run('android');
+  const mirror=()=>f.emit({type:'active',active:false,mirroring:true,newVisit:false});
+  const resume=()=>f.emit({type:'active',active:true,mirroring:false,newVisit:false});
+  f.tick(2000);mirror();f.tick(8000);
+  // Returning to the status screen leaves the pad paused until Stop is tapped.
+  mirror();f.tick(2000);tap(f);assert(!f.sent('send').some(e=>e.key==='click'));
+  resume();assert(!f.shown());tap(f);assert(f.sent('send').some(e=>e.key==='click'));
+  f.tick(3000-72-1);assert(!f.shown());f.tick(1);assert(f.shown());
+  f.click('continue');mirror();f.tick(6000);resume();f.tick(6000);assert(!f.shown());
+}
+{
   const f=run('harmony');
   const spaces=()=>f.sent('send').filter(e=>e.key==='spaces');
   swipe(f,4,25,0);assert.equal(spaces().length,0);
@@ -226,4 +237,51 @@ for(const platform of ['android','harmony']){
   assert.equal(f.sent('voice').at(-1).phase,'cancel');
   assert(!f.sent('send').some(m=>m.key==='keyboardVisible'&&m.x===1));
 }
-console.log('PASS Android & Harmony onboarding with 18 real gesture sequences, replay timing, overlay, keyboard, Duo and dismissible recommendation');
+{
+  const f=run('harmony');
+  const layout=(width,height,rotation)=>{
+    Object.assign(f.cx,{innerWidth:width,innerHeight:height});
+    const d={type:'device',platform:'harmony',tablet:true,fold:'none',insets:{top:24,bottom:16,left:0,right:0},width,height,rotation};
+    f.emit(d);return f.cx.PadKeyboard.layout(d);
+  };
+  const phases=()=>f.sent('voice').map(v=>v.phase);
+  const keyboard=()=>f.sent('send').filter(e=>e.key==='keyboardVisible').at(-1)?.x===1;
+  const keyEvents=()=>f.sent('send').filter(e=>e.key==='keyboardDown'||e.key==='keyboardUp').map(e=>[e.key,e.x]);
+  const key=(r,code)=>{
+    const k=require('../shared/keyboard.js').keys.find(k=>k.code===code);
+    return {identifier:code+100,clientX:r.x+r.width*(k.x+k.width/2)/1142,clientY:r.y+r.height*(k.y+k.height/2)/477};
+  };
+  const overPad=r=>pts(5,r.x+r.width/2-175,r.y+r.height/2-300,36);
+  let d=layout(1280,800,0);
+  const ten=pts(10,405,0,69),five=ten.slice(0,5);
+  f.touch('start',five);f.tick(460);assert.deepEqual(phases(),['start']);
+  f.touch('start',ten,ten.slice(5));f.tick(460);
+  assert.deepEqual(phases(),['start','cancel']);assert(keyboard());
+  f.touch('end',[],ten);f.tick(5200);assert(!f.shown());assert(keyboard());
+  assert(f.sent('backState').at(-1).enabled);assert.deepEqual(keyEvents(),[]);
+  let pad=overPad(d.pad);
+  assert(parseFloat(f.dom.voiceStatus.style.top)>d.pad.y);
+  assert(f.dom.indicator.hidden);
+  tap(f,5,470,pad);assert.deepEqual(phases().slice(-2),['start','finish']);
+  f.emit({type:'voice',message:''});
+  f.touch('start',pad);f.tick(460);const a=key(d.keyboard,0);
+  f.touch('start',[...pad,a],[a]);assert.equal(phases().at(-1),'cancel');
+  f.touch('end',[],[...pad,a]);assert.deepEqual(keyEvents(),[]);
+  const combo=[key(d.keyboard,0),key(d.keyboard,56)];
+  f.touch('start',combo);d=layout(800,1280,1);
+  assert.deepEqual(keyEvents(),[['keyboardDown',56],['keyboardDown',0],['keyboardUp',0],['keyboardUp',56]]);
+  f.touch('end',[],combo);assert(keyboard());
+  pad=overPad(d.pad);f.touch('start',pad);f.tick(460);
+  d=layout(800,1280,3);assert.equal(phases().at(-1),'cancel');
+  f.emit({type:'voice',message:'正在听写',listening:true});assert(f.dom.voiceStatus.hidden);
+  f.touch('end',[],pad);assert(keyboard());
+  f.touch('start',pad);f.tick(460);f.touch('end',[],[]);
+  assert.deepEqual(phases().slice(-2),['start','cancel']);
+  const shift=key(d.keyboard,56);f.touch('start',[shift]);
+  f.emit({type:'inputReset'});f.touch('cancel',[],[shift]);
+  assert.deepEqual(keyEvents().slice(-2),[['keyboardDown',56],['keyboardUp',56]]);
+  assert(f.emit({type:'back'}));assert(!keyboard());assert(!f.sent('backState').at(-1).enabled);
+  assert.equal(f.dom.voiceStatus.style.top,'');
+  f.tick(110);assert(f.shown());
+}
+console.log('PASS Android & Harmony onboarding, tablet rotation, cancellation, dictation, keyboard, Duo and reminder');

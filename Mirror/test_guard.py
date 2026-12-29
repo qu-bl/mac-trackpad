@@ -56,6 +56,7 @@ class ADB(socketserver.StreamRequestHandler):
             s.phone = self.connection
             self.wfile.write(b'Y')
             while self.rfile.read(1) == b'?':
+                s.pinged.set()
                 if not s.silent:
                     self.wfile.write(b'!')
         except (OSError, EOFError):
@@ -82,8 +83,9 @@ class Tests(unittest.TestCase):
 import json, os, sys, time
 with open(os.environ['MARK'], 'a') as f:
     print(json.dumps([os.getpid()] + sys.argv[1:]), file=f)
-if os.environ.get('CLOSE') != '1':
-    time.sleep(8)
+if 'EXIT_CODE' in os.environ:
+    sys.exit(int(os.environ['EXIT_CODE']))
+time.sleep(8)
 """)
         cls.player.chmod(0o700)
 
@@ -92,27 +94,33 @@ if os.environ.get('CLOSE') != '1':
         s.devices = 'bad\tunauthorized\nwrong\tdevice\nright\tdevice\n'
         s.received = []
         s.deny = s.silent = False
+        s.pinged = threading.Event()
         self.mark = self.root / self._testMethodName
         threading.Thread(target=s.serve_forever, args=(0.05,), daemon=True).start()
         self.addCleanup(s.server_close)
         self.addCleanup(s.shutdown)
 
-    def launch(self, key=KEY, close=False):
+    def launch(self, key=KEY, exit_code=None, flags=()):
+        env = dict(os.environ, MARK=str(self.mark))
+        env.pop('EXIT_CODE', None)
+        if exit_code is not None:
+            env['EXIT_CODE'] = str(exit_code)
         p = subprocess.Popen([str(self.guard), '/bin/false' if Path('/bin/false').exists()
-                              else '/usr/bin/false', str(self.player), str(self.server.server_address[1])],
-                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0,
-                             env=dict(os.environ, MARK=str(self.mark), CLOSE='1' if close else '0'))
+                              else '/usr/bin/false', str(self.player), str(self.server.server_address[1]),
+                              *flags], stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0, env=env)
         self.p = p
         def cleanup():
             p.stdin.close()
             p.wait(timeout=4)
             p.stdout.close()
         self.addCleanup(cleanup)
-        p.stdin.write((key + '\n').encode())
+        if key is not None:
+            p.stdin.write((key + '\n').encode())
 
-    def live(self):
-        self.launch()
-        self.assertEqual(self.p.stdout.readline(), b'live\n')
+    def live(self, mac_session=False):
+        self.launch(flags=('--mac-session',) if mac_session else ())
+        line = self.p.stdout.readline()
+        self.assertTrue(self.server.pinged.is_set())
         for _ in range(100):
             if self.mark.exists() and self.mark.stat().st_size:
                 break
@@ -124,12 +132,22 @@ if os.environ.get('CLOSE') != '1':
         self.assertIn('--no-power-on', args)
         self.assertIn('--no-audio', args)
         self.pid = args[0]
+        self.assertEqual(line, ('live\t%d\tright\n' % self.pid).encode() if mac_session else b'live\n')
 
     def ended(self, status):
         self.assertEqual(self.p.wait(timeout=4), status)
+        self.assertEqual(self.p.stdout.read(), b'')
         self.assertEqual(len(self.mark.read_text().splitlines()), 1)
         with self.assertRaises(ProcessLookupError):
             os.kill(self.pid, 0)
+
+    def test_native_window_uses_host_pid_and_no_external_player(self):
+        self.launch(flags=('--mac-native',))
+        self.assertEqual(self.p.stdout.readline(), ('live\t%d\tright\n' % os.getpid()).encode())
+        self.assertFalse(self.mark.exists())
+        self.assertTrue(self.server.pinged.is_set())
+        self.p.stdin.close()
+        self.assertEqual(self.p.wait(timeout=4), 0)
 
     def test_app_process_killed(self):
         self.live()
@@ -151,7 +169,7 @@ if os.environ.get('CLOSE') != '1':
         self.ended(25)
 
     def test_long_session_then_manual_stop(self):
-        self.live()
+        self.live(mac_session=True)
         for _ in range(12):
             time.sleep(.21)
             self.assertIsNone(self.p.poll())
@@ -160,9 +178,31 @@ if os.environ.get('CLOSE') != '1':
         self.ended(0)
 
     def test_closing_window_does_not_restart(self):
-        self.launch(close=True)
+        self.launch(exit_code=0)
         self.assertEqual(self.p.wait(timeout=4), 0)
         self.assertEqual(len(self.mark.read_text().splitlines()), 1)
+        self.assertFalse(self.server.pinged.is_set())
+        self.assertEqual(self.p.stdout.read(), b'')
+
+    def test_startup_failure_does_not_background_phone(self):
+        self.launch(exit_code=1, flags=('--mac-session',))
+        self.assertEqual(self.p.wait(timeout=4), 24)
+        self.assertTrue(self.mark.exists())
+        self.assertFalse(self.server.pinged.is_set())
+        self.assertEqual(self.p.stdout.read(), b'')
+
+    def test_mac_session_requires_phone_ack(self):
+        self.server.silent = True
+        self.launch(flags=('--mac-session',))
+        self.assertEqual(self.p.wait(timeout=4), 25)
+        self.assertTrue(self.server.pinged.is_set())
+        self.assertEqual(self.p.stdout.read(), b'')
+
+    def test_unrecognized_flag(self):
+        self.launch(key=None, flags=('--unknown',))
+        self.assertEqual(self.p.wait(timeout=3), 20)
+        self.assertFalse(self.mark.exists())
+        self.assertEqual(self.p.stdout.read(), b'')
 
     def test_duplicate_serial(self):
         self.server.devices += 'right\tdevice\n'
