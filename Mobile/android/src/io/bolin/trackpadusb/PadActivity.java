@@ -141,7 +141,19 @@ public final class PadActivity extends Activity implements Connections.Listener 
     // Only the first acknowledgement of this session can background our own task.
     // Reopening the app during a session must keep its status and stop action visible.
     void backgroundForMirror() {
-        if (mirror.sharing() && mayMirror() && !isInMultiWindowMode()) moveTaskToBack(true);
+        if (!mirror.sharing() || !resumed || finishingPad || isFinishing() || isDestroyed()) return;
+        // Don't expose the last app under the pad to a newly connected display.
+        // Open Home once, only for this task. Don't collapse a split-screen pair.
+        if (!isInMultiWindowMode()) {
+            try {
+                startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return;
+            } catch (ActivityNotFoundException | SecurityException unavailable) {
+                // A managed device may have no accessible launcher.
+            }
+        }
+        moveTaskToBack(true);
     }
     @Override protected void onResume() {
         super.onResume(); resumed = true;

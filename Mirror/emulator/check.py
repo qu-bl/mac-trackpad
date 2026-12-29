@@ -106,7 +106,12 @@ def exercise(remove_task):
                 renew()
                 if 'launcher' in current_focus().lower():
                     break
-            assert 'launcher' in current_focus().lower(), 'App did not background itself'
+            print('Focus after automatic background:', current_focus(), flush=True)
+            if 'launcher' not in current_focus().lower():
+                for line in shell('logcat', '-d', '-s', 'ActivityTaskManager:I').splitlines():
+                    if 'HOME' in line or 'PadActivity' in line or 'moveTaskToBack' in line:
+                        print(line, flush=True)
+                raise AssertionError('App did not background itself')
             assert visible(), 'Background transition closed mirroring'
             shell('am', 'start', '-n', pkg + '/.PadActivity')
             for _ in range(8):
