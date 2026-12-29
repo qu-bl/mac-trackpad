@@ -1,0 +1,95 @@
+name: Publish Minimal Trackpad v1.0-144
+on:
+  push:
+    branches: ['publish/v1.0-144']
+    paths: ['.github/workflows/publish144.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency: publish-v1.0-144
+jobs:
+  release:
+    if: github.repository == 'qu-bl/mac-trackpad'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      REV: 8037b871af8d39d700d05b7b0297f92112828b9b
+      STAGING: 1b25276de5116fe053c4841c9919c0007ce68838
+      GH_REPO: qu-bl/mac-trackpad
+    steps:
+      - name: Reassemble the Developer ID export and check both installers
+        run: |
+          set -euo pipefail
+          git init --quiet staging
+          git -C staging fetch --quiet --depth=2 --no-tags https://github.com/qu-bl/mac-trackpad.git "$STAGING"
+          test "$(git -C staging rev-parse FETCH_HEAD)" = "$STAGING"
+          git -C staging fetch --quiet --depth=1 --no-tags https://github.com/qu-bl/mac-trackpad.git "$REV"
+          test "$(git -C staging rev-parse FETCH_HEAD)" = "$REV"
+          mkdir assets
+          for part in {a..l}; do
+            git -C staging show "$STAGING:packages/144/mac-a$part"
+          done > assets/TouchMac-1.0-144.zip
+          git -C staging show "$REV:downloads/MinimalTrackpad-1.0-144.apk" > assets/MinimalTrackpad-1.0-144.apk
+          git -C staging show "$REV:docs/downloads/SHA256SUMS.txt" | grep '1\.0-144\.' > assets/SHA256SUMS.txt
+          cd assets
+          test "$(wc -l < SHA256SUMS.txt)" -eq 2
+          sha256sum --check --strict SHA256SUMS.txt
+          unzip -tq TouchMac-1.0-144.zip
+          unzip -tq MinimalTrackpad-1.0-144.apk
+          test "$(git hash-object TouchMac-1.0-144.zip)" = 83825b2cd914f33eb99ac91400952f8b6dac9b26
+          test "$(git hash-object MinimalTrackpad-1.0-144.apk)" = 7e9e6a055032c2497b191a16666da90116ba04dc
+      - name: Fetch the two validated Debian packages from the exact build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/actions/runs/52555581830 --jq .head_sha)" = b727139c9b8f82f7c717811972b06c44f99682f0
+          for arch in amd64 arm64; do
+            case "$arch" in
+              amd64) id=18159147352; digest=dc1f1355a888ca587542ef4976b97ea372236e54ee0760f06296907a96dfd81c ;;
+              arm64) id=18160245422; digest=e878e8fd90c6e44d64fc7264c527ef483ae7c1815403c41f03183705d9958222 ;;
+            esac
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "$arch.zip"
+            echo "$digest  $arch.zip" | sha256sum --check --strict
+            pkg="minimal-trackpad_1.0.144-1_$arch.deb"
+            unzip -p "$arch.zip" "$pkg" > "assets/$pkg"
+            test "$(dpkg-deb --field "assets/$pkg" Architecture)" = "$arch"
+            test "$(dpkg-deb --field "assets/$pkg" Version)" = 1.0.144-1
+            test "$(unzip -p "$arch.zip" SHA256SUMS)" = "$(cd assets && sha256sum "$pkg")"
+            (cd assets && sha256sum "$pkg" >> SHA256SUMS.txt)
+          done
+          (cd assets && sha256sum --check --strict SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - name: Publish once and confirm the hosted assets match
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          ## 安卓镜像与文件拖出
+
+          在安卓上打开极简触控板，用数据线接到自己的电脑。允许调试后，在电脑的设备列表点击「开启镜像」。只用触控板和键盘时无需开启调试。
+
+          - Mac 上，把指针移到镜像顶端展开控制栏，可返回、回到主屏幕或切换最近任务。触控板白色面板上的文字在深色模式下也保持深色。
+          - 在安卓系统「文件」里长按文件或文件夹，拖到 Mac 桌面或访达文件夹松手。松手后才开始复制，进度在菜单栏显示。按 Esc 或拖回镜像即可取消。
+          - Linux 桌面端支持安卓镜像，需另装 adb 和 scrcpy。文件拖出功能目前仅支持 Mac。
+
+          ## 选择安装包
+
+          - **Android 8.0 及以上**　下载 APK，沿用以往直装版的发行签名。使用镜像需同时更新电脑端。
+          - **Mac，macOS 26.6 及以上**　解压 ZIP，退出旧版后把 TouchMac 拖入「应用程序」。应用已使用 Developer ID 签名，尚未公证，macOS 可能阻止首次打开。只需触控板和键盘时，可使用[已公证的 136 版](https://qu-bl.github.io/mac-trackpad/downloads/TouchMac-1.0-136.dmg)。
+          - **Linux**　根据 `dpkg --print-architecture` 的结果选择 amd64 或 arm64 的 DEB。[安装与构建说明](https://github.com/qu-bl/mac-trackpad/blob/v1.0-144/Linux/README.md)
+          - iOS、iPadOS 和鸿蒙提供源码，商店版本以各平台实际上架为准。
+
+          [镜像操作和授权范围](https://github.com/qu-bl/mac-trackpad/blob/v1.0-144/Mirror/README.md) · [使用帮助](https://github.com/qu-bl/mac-trackpad/blob/v1.0-144/docs/support.md) · [隐私政策](https://github.com/qu-bl/mac-trackpad/blob/v1.0-144/docs/privacy.md)
+          NOTES
+          if ! gh release view v1.0-144 >/dev/null 2>&1; then
+            gh release create v1.0-144 --target "$REV" --title '极简触控板 1.0（144）· 安卓镜像与文件拖出' --notes-file notes.md assets/*
+          fi
+          test "$(gh api repos/$GH_REPO/commits/v1.0-144 --jq .sha)" = "$REV"
+          gh api repos/$GH_REPO/releases/tags/v1.0-144 > release.json
+          jq -r '.html_url, (.assets[] | [.name, .size, .digest] | @tsv)' release.json
+          test "$(jq '.assets|length' release.json)" = 5
+          for file in assets/*; do
+            expected="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -e --arg name "$(basename "$file")" --arg digest "$expected" 'any(.assets[]; .name==$name and .state=="uploaded" and .digest==$digest)' release.json
+          done
