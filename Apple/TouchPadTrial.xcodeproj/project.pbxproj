@@ -218,12 +218,12 @@
             isa = PBXShellScriptBuildPhase;
             buildActionMask = 2147483647;
             files = ();
-            inputPaths = ("$(SRCROOT)/HostTools/aoa_transport.c",);
+            inputPaths = ("$(SRCROOT)/HostTools/aoa_transport.c", "$(SRCROOT)/../Mirror/guard.cpp",);
             name = "Mobile USB";
-            outputPaths = ("$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/aoa-transport",);
+            outputPaths = ("$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/aoa-transport", "$(TARGET_BUILD_DIR)/$(EXECUTABLE_FOLDER_PATH)/mirror-guard",);
             runOnlyForDeploymentPostprocessing = 0;
             shellPath = /bin/sh;
-            shellScript = "set -eu\nout=\"$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH/aoa-transport\"\nmkdir -p \"$(dirname \"$out\")\"\nargs=\"\"\nfor arch in $ARCHS; do args=\"$args -arch $arch\"; done\nxcrun --sdk macosx clang -O2 $args -mmacosx-version-min=\"$MACOSX_DEPLOYMENT_TARGET\" \"$SRCROOT/HostTools/aoa_transport.c\" -framework IOKit -framework CoreFoundation -o \"$out\"\nif [ \"$CODE_SIGNING_ALLOWED\" != NO ]; then\n    /usr/bin/codesign --force --options runtime --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" --timestamp=none \"$out\"\nfi\n";
+            shellScript = "set -eu\nout=\"$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH/aoa-transport\"\nmkdir -p \"$(dirname \"$out\")\"\nargs=\"\"\nfor arch in $ARCHS; do args=\"$args -arch $arch\"; done\nxcrun --sdk macosx clang -O2 $args -mmacosx-version-min=\"$MACOSX_DEPLOYMENT_TARGET\" \"$SRCROOT/HostTools/aoa_transport.c\" -framework IOKit -framework CoreFoundation -o \"$out\"\nguard=\"$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH/mirror-guard\"\nxcrun --sdk macosx clang++ -O2 -std=c++17 $args -mmacosx-version-min=\"$MACOSX_DEPLOYMENT_TARGET\" \"$SRCROOT/../Mirror/guard.cpp\" -o \"$guard\"\nif [ \"$CODE_SIGNING_ALLOWED\" != NO ]; then\n    /usr/bin/codesign --force --options runtime --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" --timestamp=none \"$out\" \"$guard\"\nfi\n";
         };
 /* End PBXShellScriptBuildPhase section */
 

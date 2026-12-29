@@ -3,6 +3,9 @@
     package="io.bolin.trackpadusb" android:versionCode="136" android:versionName="1.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
@@ -18,6 +21,8 @@
         android:icon="@drawable/ic_pad" android:allowBackup="false" android:resizeableActivity="true"
         android:hardwareAccelerated="true" android:enableOnBackInvokedCallback="true" android:usesCleartextTraffic="false">
         <uses-library android:name="androidx.window.extensions" android:required="false"/>
+        <service android:name=".MirrorService" android:exported="false"
+            android:foregroundServiceType="connectedDevice" android:stopWithTask="true"/>
         <activity android:name=".PadActivity" android:exported="true" android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"
             android:windowSoftInputMode="adjustNothing">

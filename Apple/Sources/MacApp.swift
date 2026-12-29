@@ -1,4 +1,5 @@
 import ImageIO
+import Darwin
 import Combine
 import SwiftUI
 import AppKit
@@ -1133,11 +1134,121 @@ private struct PermissionSettingsVisit {
             #endif
         }
     }
+    // The Android process owns a unique ticket for this one live route.
+    // A remembered serial or even a pre-authorized adb device is never enough.
+    @Published fileprivate private(set) var mirroringID:String?
+    @Published fileprivate private(set) var mirrorReadyID:String?
+    @Published fileprivate private(set) var mirrorMessage=""
+    private var mirrorKey:String?
+    private var mirrorDeadline:TimeInterval=0
+    private var mirrorWorker:Process?
+    private var mirrorPipe:FileHandle?
+    private var mirrorClock:TimeInterval {ProcessInfo.processInfo.systemUptime}
+
+    private func observeMirror(_ data:Data, from slot:Slot) {
+        guard data.count==9,data.first==8,slot.platform == .android,slot.trusted else{return}
+        let bytes=Array(data)
+        func bits(_ i:Int)->UInt32 {
+            var value:UInt32=0
+            for j in 0..<4 {value |= UInt32(bytes[i+j]) << (j*8)}
+            return value
+        }
+        let x=bits(1),y=bits(5)
+        guard x & 0xff800000 == 0xc5000000, y & 0xff800000 == 0x45000000 else{return}
+        let number=UInt64(x & 0x7fffff)<<23 | UInt64(y & 0x7fffff)
+        let key=String(format:"%012llx",number)
+        if mirrorReadyID != slot.record.id || mirrorKey != key {
+            clearMirror()
+            mirrorKey=key
+            mirrorReadyID=slot.record.id
+        }
+        mirrorDeadline=mirrorClock+1.9
+    }
+    private func stopMirror() {
+        let worker=mirrorWorker
+        mirrorWorker=nil
+        try? mirrorPipe?.close()
+        mirrorPipe=nil
+        if let worker,worker.isRunning {worker.terminate()}
+        if mirroringID != nil {mirroringID=nil}
+    }
+    private func clearMirror() {
+        stopMirror()
+        mirrorKey=nil
+        if mirrorReadyID != nil {mirrorReadyID=nil}
+    }
+    private func mirrorTick() {
+        guard let id=mirrorReadyID else{return}
+        guard running,mirrorClock<mirrorDeadline,slots[id]?.trusted==true,owners[.android]==id
+        else { clearMirror();return }
+        if let worker=mirrorWorker,worker.isRunning {
+            do {try mirrorPipe?.write(contentsOf:Data([46]))} catch {stopMirror()}
+        }
+    }
+    fileprivate func toggleMirror(_ record:TrustedController) {
+        if mirroringID==record.id {clearMirror();return}
+        mirrorMessage=""
+        guard running,record.platform == .android,record==slots[record.id]?.record,
+              mirrorReadyID==record.id,owners[.android]==record.id,mirrorClock<mirrorDeadline,
+              let ticket=mirrorKey,mirrorWorker==nil else{
+            mirrorMessage="请在安卓上打开新版极简触控板，连接后再试。";return
+        }
+        let tools=Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/scrcpy").path
+        func executable(_ name:String, extra:[String]=[])->String? {
+            let local=FileManager.default.homeDirectoryForCurrentUser.path+"/.local/share/minimal-trackpad/scrcpy-5.2"
+            return ([tools,local,"/opt/homebrew/bin","/usr/local/bin"]+extra).map{$0+"/"+name}
+                .first{FileManager.default.isExecutableFile(atPath:$0)}
+        }
+        guard let helper=Bundle.main.url(forAuxiliaryExecutable:"mirror-guard"),
+              let adb=executable("adb",extra:[FileManager.default.homeDirectoryForCurrentUser.path+"/Library/Android/sdk/platform-tools"]),
+              let scrcpy=executable("scrcpy") else {
+            mirrorMessage="电脑缺少镜像组件。请安装 scrcpy 和 Android 平台工具。";return
+        }
+        let process=Process(),pipe=Pipe()
+        guard fcntl(pipe.fileHandleForWriting.fileDescriptor,F_SETNOSIGPIPE,1) != -1 else {
+            mirrorMessage="无法建立镜像控制通道。";return
+        }
+        process.executableURL=helper
+        process.arguments=[adb,scrcpy]
+        process.standardInput=pipe
+        process.standardOutput=FileHandle.nullDevice
+        process.standardError=FileHandle.nullDevice
+        process.terminationHandler={ [weak self] p in
+            DispatchQueue.main.async { [weak self] in
+                guard let self,self.mirrorWorker===p else{return}
+                self.stopMirror()
+                switch p.terminationStatus {
+                case 0: break
+                case 20: self.mirrorMessage="缺少 scrcpy 或 Android 平台工具。"
+                case 21,22: self.mirrorMessage="请解锁安卓并允许这台电脑调试。无线连接需先配对无线调试。"
+                case 23: self.mirrorMessage="请将极简触控板留在安卓前台，再点一次镜像。"
+                case 24: self.mirrorMessage="镜像窗口无法打开，请检查 scrcpy 版本与连接。"
+                default: self.mirrorMessage="镜像连接已结束。"
+                }
+            }
+        }
+        do {
+            try process.run()
+            mirrorWorker=process
+            mirrorPipe=pipe.fileHandleForWriting
+            if let source=mobileRoutes[.android] {
+                lost(source)
+                freshness[source]=Date()
+            }
+            mirroringID=record.id
+            try mirrorPipe?.write(contentsOf:Data((ticket+"\n").utf8))
+        } catch {
+            stopMirror()
+            mirrorMessage="无法启动镜像组件，请检查安装。"
+        }
+    }
+    fileprivate var deviceNotice:String {controllerMessage.isEmpty ? mirrorMessage : controllerMessage}
     private var slots=[String:Slot]()
     private var owners=[ControllerPlatform:String]()
     private var mobileRoutes=[ControllerPlatform:HostInputSource]()
     private func drop(_ slot:Slot,_ source:HostInputSource) {
         guard owners[slot.platform]==slot.record.id,mobileRoutes[slot.platform]==source else{return}
+        if slot.platform == .android {clearMirror()}
         owners[slot.platform]=nil;mobileRoutes[slot.platform]=nil
         lost(source)
         syncAccess()
@@ -1158,12 +1269,20 @@ private struct PermissionSettingsVisit {
         // two controllers using the same transport and platform.
         if old==source && owners[platform] != slot.record.id {return}
         if old != source {
-            if let old {lost(old)}
+            if let old {
+                if platform == .android {clearMirror()}
+                lost(old)
+            }
             owners[platform]=slot.record.id
             mobileRoutes[platform]=source
             freshness[source]=Date()
             if source == .appleCable {radio?.stop();radioRoute=nil}
             syncAccess()
+        }
+        observeMirror(data,from:slot)
+        if mirroringID==slot.record.id {
+            freshness[source]=Date()
+            return
         }
         accept(data,from:source)
     }
@@ -1428,6 +1547,7 @@ private struct PermissionSettingsVisit {
         refreshTransports()
     }
     private func discard(_ slot:Slot) {
+        if mirrorReadyID==slot.record.id {clearMirror()}
         slots[slot.record.id]=nil
         if let source=mobileRoutes[slot.platform] {drop(slot,source)}
         slot.stop()
@@ -1623,10 +1743,12 @@ private struct PermissionSettingsVisit {
     }
     private func tick() {
         guard running else { return }
+        mirrorTick()
         if Date()>=nextScan {refreshControllers()}
         if Date()>=nextCleanup && !store.cleanup.isEmpty {cleanupCredentials()}
         for source in freshness.filter({Date().timeIntervalSince($0.value)>1.5}).map({$0.key}) {
             if let platform=mobileRoutes.first(where:{$0.value==source})?.key {
+                if platform == .android {clearMirror()}
                 mobileRoutes[platform]=nil;owners[platform]=nil
             }
             lost(source)
@@ -1693,6 +1815,7 @@ private struct PermissionSettingsVisit {
     func stop() {
         captionTask?.cancel();captionTask=nil;showConnectionCaption=false
         permissionVisit=PermissionSettingsVisit()
+        clearMirror()
         running=false;scanID=UUID();discoveryInProgress=false
         timer?.invalidate();timer=nil
         pointer.stop();feedback.reset();arbiter.reset();dictations.removeAll();freshness.removeAll();resetKeyboard()
@@ -1708,7 +1831,7 @@ private struct PermissionSettingsVisit {
 }
 private extension MacModel {
     var controllerPanelHeight:CGFloat {
-        MacSectionMetrics.controllerHeight(remembered.count,hasMessage:!controllerMessage.isEmpty)
+        MacSectionMetrics.controllerHeight(remembered.count,hasMessage:!deviceNotice.isEmpty)
     }
 }
 
@@ -1722,6 +1845,15 @@ private struct ControllerManager:View {
                 VStack(spacing:3) {
                     ForEach(model.remembered) { record in
                         row(record.name,subtitle:"…"+String(record.serial.suffix(5))) {
+                            if record.platform == .android {
+                                let active = model.mirroringID==record.id
+                                Button(active ? "停止镜像":"开启镜像") {model.toggleMirror(record)}
+                                    .buttonStyle(.borderless)
+                                    .disabled(!active && model.mirrorReadyID != record.id)
+                                    .foregroundStyle(active ? Color.red : MacPanelText.link)
+                                    .fixedSize()
+                                    .help("安卓需允许此电脑调试。关闭窗口或划掉手机端应用即可停止。")
+                            }
                             Button("移除",role:.destructive){model.forgetController(record)}
                                 .buttonStyle(.borderless)
                         }
@@ -1734,8 +1866,8 @@ private struct ControllerManager:View {
             }
             .frame(maxWidth:.infinity)
             .frame(height:MacSectionMetrics.controllerRowsHeight(model.remembered.count))
-            if !model.controllerMessage.isEmpty {
-                Text(model.controllerMessage).font(.caption2).foregroundStyle(MacPanelText.secondary)
+            if !model.deviceNotice.isEmpty {
+                Text(model.deviceNotice).font(.caption2).foregroundStyle(MacPanelText.secondary)
                     .lineLimit(2).frame(height:23,alignment:.topLeading)
             }
             HStack(spacing:3) {

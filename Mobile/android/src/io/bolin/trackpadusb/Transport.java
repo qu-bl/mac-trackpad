@@ -20,6 +20,7 @@ abstract class Transport extends Thread {
     private final ArrayBlockingQueue<byte[]> queue = new ArrayBlockingQueue<>(64);
     final boolean full;
     volatile boolean ready;
+    volatile MirrorTicket mirrorTicket;
     volatile long lastWrite;
     private volatile boolean stopping;
     volatile boolean closed;
@@ -66,10 +67,19 @@ abstract class Transport extends Thread {
         lastWrite = TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
         ready = true;
         observer.up(this, enrollment);
+        long nextTicket = 0;
         while (!closed && !stopping) {
             byte[] frame = queue.poll(400, TimeUnit.MILLISECONDS);
             if (stopping) break;
-            out.write(frame != null ? frame : Wire.HEARTBEAT);
+            MirrorTicket ticket = mirrorTicket;
+            long now = TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
+            if (ticket != null && (frame == null || now >= nextTicket)) {
+                out.write(ticket.beat);
+                // A Bluetooth flush must not exceed the negotiated frame limit.
+                if (frame != null) out.flush();
+                nextTicket = now + 400;
+            } else if (frame == null) out.write(Wire.HEARTBEAT);
+            if (frame != null) out.write(frame);
             for (int n = 1; n < batchFrames() && !stopping; n++) {
                 byte[] next = queue.poll();
                 if (next == null) break;

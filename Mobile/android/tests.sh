@@ -11,5 +11,6 @@ trap 'rm -rf "$work"' EXIT
 javac --release 8 -encoding UTF-8 -Xlint:-options -cp "$platform" \
     -d "$work" src/io/bolin/trackpadusb/*.java test/io/bolin/trackpadusb/*.java
 java -cp "$work:$platform" io.bolin.trackpadusb.WireTest
+java -cp "$work:$platform" io.bolin.trackpadusb.MirrorTicketTest
 java -cp "$work:$platform" io.bolin.trackpadusb.BleSessionTest
 python3 -B test/tls.py "$work:$platform"

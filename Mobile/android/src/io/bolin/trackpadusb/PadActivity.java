@@ -20,6 +20,9 @@ public final class PadActivity extends Activity implements Connections.Listener 
     private WebView web;
     private LayoutProbe layout;
     private Connections links;
+    private MirrorLink mirror;
+    private android.widget.Button mirrorStop;
+    private boolean finishingPad;
     private LocalDictation dictation;
     boolean canDictate() { return canSend && ready && resumed && connected && guardRequested; }
     void voiceStatus(String message, boolean listening) {
@@ -42,9 +45,20 @@ public final class PadActivity extends Activity implements Connections.Listener 
         super.onCreate(state);
         web = new WebView(this);
         links = new Connections(this, this);
+        mirror = new MirrorLink(this, links);
         dictation = new LocalDictation(this, links);
         layout = new LayoutProbe(this, web, this::device);
         setContentView(web);
+        getWindow().getDecorView().setBackgroundColor(Color.BLACK);
+        mirrorStop = new android.widget.Button(this);
+        mirrorStop.setText("正在镜像 · 停止");
+        mirrorStop.setAllCaps(false);
+        mirrorStop.setVisibility(View.GONE);
+        mirrorStop.setOnClickListener(v -> { mirror.stop(); mirror.refresh(resumed); });
+        android.widget.FrameLayout.LayoutParams badge = new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_HORIZONTAL | Gravity.CENTER_VERTICAL);
+        addContentView(mirrorStop, badge);
         fitWindow();
         web.setBackgroundColor(Color.BLACK);
         web.setVerticalScrollBarEnabled(false);
@@ -105,28 +119,52 @@ public final class PadActivity extends Activity implements Connections.Listener 
         }
     }
 
+    boolean mayMirror() {
+        return resumed && hasWindowFocus() && !isFinishing() && !isDestroyed() && !finishingPad;
+    }
+    void mirrorChanged(boolean on) {
+        if (finishingPad) return;
+        dictation.cancel();
+        if (on) {
+            active(false);
+            links.send(Wire.CLEAR); links.send(Wire.HIDE); links.send(Wire.RELEASE);
+            mirrorStop.setVisibility(View.VISIBLE);
+            web.setVisibility(View.INVISIBLE);
+            if (Build.VERSION.SDK_INT >= 30) {
+                WindowInsetsController bar = getWindow().getInsetsController();
+                if (bar != null) bar.show(WindowInsets.Type.systemBars());
+            } else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        } else {
+            mirrorStop.setVisibility(View.GONE);
+            web.setVisibility(View.VISIBLE);
+            if (resumed) { fitWindow(); active(true); }
+            else links.pause();
+        }
+    }
     @Override protected void onResume() {
         super.onResume(); resumed = true;
-        web.onResume(); fitWindow();
+        web.onResume(); if (!mirror.sharing()) fitWindow();
         layout.observe(); device();
         links.resume(); links.publish();
-        active(true);
+        active(!mirror.sharing());
     }
     @Override protected void onPause() {
         resumed = false;
         dictation.cancel();
         active(false);
-        links.pause();
+        if (!mirror.sharing()) { mirror.stop(); links.pause(); }
         layout.detach();
         web.onPause();
         super.onPause();
     }
     @Override protected void onStop() {
-        newVisit = true;
+        if (!mirror.sharing()) newVisit = true;
         super.onStop();
     }
     @Override protected void onDestroy() {
+        finishingPad = true;
         ready = false; canSend = false;
+        mirror.stop();
         dictation.cancel();
         links.destroy();
         ui.removeCallbacksAndMessages(null);
@@ -137,9 +175,9 @@ public final class PadActivity extends Activity implements Connections.Listener 
     }
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if (web == null || links == null) return;
-        if (focus) { fitWindow(); device(); }
-        canSend = resumed && focus;
+        if (web == null || links == null || mirror == null) return;
+        if (focus) { if (!mirror.sharing()) fitWindow(); device(); mirror.refresh(resumed); }
+        canSend = resumed && focus && !mirror.sharing();
         updateGuard();
         if (!focus) dictation.cancel();
         if (!focus && resumed) {
@@ -148,9 +186,11 @@ public final class PadActivity extends Activity implements Connections.Listener 
     }
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
-        fitWindow(); web.post(this::device);
+        if (!mirror.sharing()) fitWindow();
+        web.post(this::device);
     }
     private void active(boolean isActive) {
+        isActive = isActive && !mirror.sharing();
         canSend = isActive && hasWindowFocus();
         updateGuard();
         event(obj("type","active","active",isActive,"newVisit",newVisit));
@@ -207,6 +247,8 @@ public final class PadActivity extends Activity implements Connections.Listener 
         device(); links.publish(); active(resumed);
     }
     @Override public void changed(String route, boolean paired, String host) {
+        if (finishingPad) return;
+        if (mirror != null) mirror.refresh(resumed);
         if (dictation != null) dictation.checkRoute();
         connected = paired && !"offline".equals(route);
         updateGuard();

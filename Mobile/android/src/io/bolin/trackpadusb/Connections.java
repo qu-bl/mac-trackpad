@@ -85,6 +85,7 @@ final class Connections implements Transport.Observer {
         listener.changed(route, linux || !known.isEmpty(), linux ? "Linux" : known.isEmpty() ? "" : "Mac");
     }
     void resume() {
+        if (running) return;
         running = true;
         nextBle = Math.max(nextBle, now() + 1800);
         ui.removeCallbacks(tick);

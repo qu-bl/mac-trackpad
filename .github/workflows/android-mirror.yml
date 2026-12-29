@@ -1,0 +1,40 @@
+name: Android mirror checks
+on:
+  push:
+    branches: ['feature/android-mirror']
+permissions:
+  contents: read
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Linux helper and simulated Android connections
+        run: |
+          bash -n Mirror/install-tools.sh
+          bash Mirror/build-linux.sh
+          python3 -B Mirror/test_guard.py -v
+          python3 -B Linux/test_receiver.py
+      - name: Android compile and protocol tests
+        if: always()
+        run: |
+          test -r "$ANDROID_HOME/platforms/android-36/android.jar"
+          bash Mobile/android/tests.sh
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile guard and check the macOS receiver
+        run: |
+          plutil -lint Apple/TouchPadTrial.xcodeproj/project.pbxproj
+          xcrun clang++ -std=c++17 -Wall -Wextra -O2 Mirror/guard.cpp -o "$RUNNER_TEMP/mirror-guard"
+          cd Apple/Sources
+          xcrun swiftc -typecheck -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macosx26.0" \
+            Wire.swift Wireless.swift USB.swift MacApp.swift RemoteKeyboard.swift ControllerUSBRegistry.swift \
+            NativeUSB.swift MobileFrames.swift MobilePairing.swift AndroidWiFiHost.swift InputArbiter.swift AndroidHostUSB.swift
