@@ -152,9 +152,18 @@ final class MirrorLink {
                         main.post(() -> request(this));
                         if (!ready.await(4, TimeUnit.SECONDS) || !accepted || session != this) break;
                         socket.getOutputStream().write('Y');
+                        boolean first = true;
                         while (session == this && !link.closed && link.ready &&
                                 socket.getInputStream().read() == '?') {
                             socket.getOutputStream().write('!');
+                            // The desktop only sends its first ping after launching scrcpy.
+                            if (first) {
+                                first = false;
+                                main.post(() -> {
+                                    if (active == this && session == this && links.activeTransport() == link)
+                                        activity.backgroundForMirror();
+                                });
+                            }
                         }
                         break;
                     } catch (IOException lost) {

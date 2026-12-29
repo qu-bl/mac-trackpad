@@ -21,7 +21,7 @@ public final class PadActivity extends Activity implements Connections.Listener 
     private LayoutProbe layout;
     private Connections links;
     private MirrorLink mirror;
-    private android.widget.Button mirrorStop;
+    private MirrorNotice mirrorNotice;
     private boolean finishingPad;
     private LocalDictation dictation;
     boolean canDictate() { return canSend && ready && resumed && connected && guardRequested; }
@@ -50,15 +50,6 @@ public final class PadActivity extends Activity implements Connections.Listener 
         layout = new LayoutProbe(this, web, this::device);
         setContentView(web);
         getWindow().getDecorView().setBackgroundColor(Color.BLACK);
-        mirrorStop = new android.widget.Button(this);
-        mirrorStop.setText("正在镜像 · 停止");
-        mirrorStop.setAllCaps(false);
-        mirrorStop.setVisibility(View.GONE);
-        mirrorStop.setOnClickListener(v -> { mirror.stop(); mirror.refresh(resumed); });
-        android.widget.FrameLayout.LayoutParams badge = new android.widget.FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER_HORIZONTAL | Gravity.CENTER_VERTICAL);
-        addContentView(mirrorStop, badge);
         fitWindow();
         web.setBackgroundColor(Color.BLACK);
         web.setVerticalScrollBarEnabled(false);
@@ -128,18 +119,29 @@ public final class PadActivity extends Activity implements Connections.Listener 
         if (on) {
             active(false);
             links.send(Wire.CLEAR); links.send(Wire.HIDE); links.send(Wire.RELEASE);
-            mirrorStop.setVisibility(View.VISIBLE);
+            if (mirrorNotice == null) {
+                mirrorNotice = new MirrorNotice(this, mirror::stop);
+                addContentView(mirrorNotice, new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            mirrorNotice.setVisibility(View.VISIBLE);
+            mirrorNotice.requestApplyInsets();
             web.setVisibility(View.INVISIBLE);
             if (Build.VERSION.SDK_INT >= 30) {
                 WindowInsetsController bar = getWindow().getInsetsController();
                 if (bar != null) bar.show(WindowInsets.Type.systemBars());
             } else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
         } else {
-            mirrorStop.setVisibility(View.GONE);
+            if (mirrorNotice != null) mirrorNotice.setVisibility(View.GONE);
             web.setVisibility(View.VISIBLE);
             if (resumed) { fitWindow(); active(true); }
             else links.pause();
         }
+    }
+    // Only the first acknowledgement of this session can background our own task.
+    // Reopening the app during a session must keep its status and stop action visible.
+    void backgroundForMirror() {
+        if (mirror.sharing() && mayMirror() && !isInMultiWindowMode()) moveTaskToBack(true);
     }
     @Override protected void onResume() {
         super.onResume(); resumed = true;

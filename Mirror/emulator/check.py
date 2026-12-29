@@ -97,8 +97,38 @@ def exercise(remove_task):
                     break
             assert visible(), 'scrcpy has not created an X11 window'
             assert 'isForeground=true' in shell('dumpsys', 'activity', 'services', pkg)
-            for _ in range(5):
+            def current_focus():
+                return next((line for line in shell('dumpsys', 'activity', 'activities').splitlines()
+                             if 'mCurrentFocus=' in line), '')
+
+            # There is no Home key or mouse input until the app backgrounds itself.
+            for _ in range(25):
                 renew()
+                if 'launcher' in current_focus().lower():
+                    break
+            assert 'launcher' in current_focus().lower(), 'App did not background itself'
+            assert visible(), 'Background transition closed mirroring'
+            shell('am', 'start', '-n', pkg + '/.PadActivity')
+            for _ in range(8):
+                renew()
+            assert pkg in current_focus(), 'Reopened status did not stay in the foreground'
+            # The guard requires a heartbeat while UI Automator waits for the view to settle.
+            with subprocess.Popen([adb, '-s', 'emulator-5554', 'shell', 'uiautomator', 'dump',
+                                   '/sdcard/mirror.xml']) as dump:
+                for _ in range(50):
+                    if dump.poll() is not None:
+                        break
+                    renew()
+                if dump.poll() is None:
+                    dump.kill()
+                assert dump.wait() == 0, 'Could not inspect the mirror status'
+            xml = ElementTree.fromstring(shell('cat', '/sdcard/mirror.xml'))
+            assert any(n.get('content-desc') == '处于镜像模式中，无法使用触摸板和键盘。'
+                       for n in xml.iter('node'))
+            assert any(n.get('text') == '停止镜像' and n.get('clickable') == 'true'
+                       for n in xml.iter('node'))
+            assert pkg in current_focus() and visible()
+            print('PASS Automatic background, re-open notice and visible stop action')
             click_home()
             for _ in range(14):
                 renew()
